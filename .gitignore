@@ -18,3 +18,4 @@ Thumbs.db
 # voice pack tool output (published as release files, not kept in git)
 voicepacks-out/
 voicepack-test/
+voicepacks-release/

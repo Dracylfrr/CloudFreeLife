@@ -34,7 +34,9 @@ Files appear in `voicepacks-out` as `<voice word>.<story>.dvp`. The voice word i
 `src/features/voices/casts.ts` (elodie, wren, ...). It never changes even if the display name does. Then:
 
 ```powershell
-node scripts/voices/make-manifest.mjs voicepacks-out elodie   # writes voicepacks-out/voicepacks.json
+# one folder per voice, so each release gets its own voicepacks.json
+mkdir voicepacks-release/elodie; copy voicepacks-out/elodie.*.dvp voicepacks-release/elodie
+node scripts/voices/make-manifest.mjs voicepacks-release/elodie elodie
 ```
 
 ## Publishing a voice

@@ -20,7 +20,7 @@ import { writeOggOpus, type OpusPacket } from './ogg';
 
 const q = new URLSearchParams(location.search);
 const PATH = q.get('path') ?? '';
-const VOICE = q.get('voice') ?? 'bf_emma';
+const VOICE = q.get('voice') ?? 'bf_emma'; // one voice, or several separated by commas
 const SPEED = Number(q.get('speed') ?? DEFAULT_NARRATOR_SPEED);
 const KBPS = Number(q.get('kbps') ?? 24);
 const CPU = q.get('cpu') === '1';
@@ -229,31 +229,36 @@ async function main() {
     (window as unknown as { __done: boolean }).__done = true;
     return;
   }
-  const voice = voiceInfo(VOICE);
-  if (!voice) throw new Error(`Unknown voice ${VOICE}`);
   const paths = q.get('all') === '1' ? ((await getJson(`${SERVER}/list`)) as string[]) : PATH.split(',').filter(Boolean);
-  log(`${paths.length} stories in ${voice.name}'s voice, speed ${SPEED}, ${KBPS} kbps`);
-  let sound = 0;
-  let size = 0;
-  let n = 0;
-  for (const path of paths) {
-    const id = path.split('/').pop()!;
-    const file = `${voice.pack}.${id}.dvp`;
-    if (RESUME && (await exists(file))) {
-      log(`${id}: already done, skipped`);
-      continue;
+  // several voices in one run: voice=bf_emma,af_nicole,...
+  for (const voiceId of VOICE.split(',').filter(Boolean)) {
+    const voice = voiceInfo(voiceId);
+    if (!voice) throw new Error(`Unknown voice ${voiceId}`);
+    log(`${paths.length} stories in ${voice.name}'s voice, speed ${SPEED}, ${KBPS} kbps`);
+    let sound = 0;
+    let size = 0;
+    let n = 0;
+    const v0 = performance.now();
+    for (const path of paths) {
+      const id = path.split('/').pop()!;
+      const file = `${voice.pack}.${id}.dvp`;
+      if (RESUME && (await exists(file))) {
+        log(`${id}: already done, skipped`);
+        continue;
+      }
+      const s0 = performance.now();
+      const r = await renderStory(engine, path, voiceId);
+      if (!r) continue;
+      await save(file, r.bytes);
+      sound += r.seconds;
+      size += r.bytes.length;
+      n++;
+      const took = (performance.now() - s0) / 1000;
+      log(`${id}: ${r.seconds.toFixed(0)} s of sound, ${(r.bytes.length / 1024).toFixed(0)} KB, made in ${took.toFixed(0)} s (${(r.seconds / took).toFixed(1)}x faster than it lasts)`);
     }
-    const s0 = performance.now();
-    const r = await renderStory(engine, path, VOICE);
-    if (!r) continue;
-    await save(file, r.bytes);
-    sound += r.seconds;
-    size += r.bytes.length;
-    n++;
-    const took = (performance.now() - s0) / 1000;
-    log(`${id}: ${r.seconds.toFixed(0)} s of sound, ${(r.bytes.length / 1024).toFixed(0)} KB, made in ${took.toFixed(0)} s (${(r.seconds / took).toFixed(1)}x faster than it lasts)`);
+    log(`VOICE DONE ${voice.name}: ${n} stories, ${(sound / 60).toFixed(1)} minutes of sound, ${(size / 1048576).toFixed(1)} MB, ${((performance.now() - v0) / 60000).toFixed(1)} minutes`);
   }
-  log(`done: ${n} stories, ${(sound / 60).toFixed(1)} minutes of sound, ${(size / 1048576).toFixed(1)} MB, ${((performance.now() - t0) / 60000).toFixed(1)} minutes`);
+  log(`done: ${((performance.now() - t0) / 60000).toFixed(1)} minutes in all`);
   (window as unknown as { __done: boolean }).__done = true;
 }
 
