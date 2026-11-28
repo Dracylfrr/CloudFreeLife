@@ -89,3 +89,34 @@ export function verifyLicense(l, publicPem) {
 
 /** "0x12, 0x34, ..." for pasting into premium.rs. */
 export const rustBytes = (b) => [...b].map((x) => `0x${x.toString(16).padStart(2, '0')}`).join(', ');
+
+// ---------------------------------------------------------------- locked recordings (.dvpx)
+//   Recording (.dvpx)  JSON: { format: 3, premium: true, pack, name, nonce: base64(12 bytes), data: base64(ciphertext + tag) }
+//                      The plaintext is an ordinary recording (.dvp, see docs/VOICEPACKS.md). It is locked with the key of the
+//                      STORY PACK it belongs to, so a license that opens the story also opens its recordings in every voice.
+//                      `name` is "<voice word>.<story id>". The GCM associated data is "voice:<pack>:<name>".
+export const RECORDING_FORMAT = 3;
+const NAME_RE = /^[a-z]{2,24}\.[a-z0-9][a-z0-9_]{0,63}$/;
+
+export const recordingAad = (pack, name) => Buffer.from(`voice:${pack}:${name}`, 'utf8');
+
+export function encryptRecording(plain, pack, name, key) {
+  if (!ID_RE.test(pack)) throw new Error('bad pack id');
+  if (!NAME_RE.test(name)) throw new Error('bad recording name');
+  if (key.length !== 32) throw new Error('key must be 32 bytes');
+  const nonce = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key, nonce);
+  c.setAAD(recordingAad(pack, name));
+  const data = Buffer.concat([c.update(plain), c.final(), c.getAuthTag()]);
+  return JSON.stringify({ format: RECORDING_FORMAT, premium: true, pack, name, nonce: nonce.toString('base64'), data: data.toString('base64') });
+}
+
+export function decryptRecording(text, key) {
+  const p = JSON.parse(text);
+  if (p.format !== RECORDING_FORMAT) throw new Error('not a locked recording');
+  const data = Buffer.from(p.data, 'base64');
+  const d = createDecipheriv('aes-256-gcm', key, Buffer.from(p.nonce, 'base64'));
+  d.setAAD(recordingAad(p.pack, p.name));
+  d.setAuthTag(data.subarray(data.length - 16));
+  return Buffer.concat([d.update(data.subarray(0, data.length - 16)), d.final()]);
+}

@@ -52,6 +52,8 @@ export const edition = derived(licenseState, (s): Edition => (s.status === 'ok' 
 export interface PremiumBackend {
   checkLicense(license: string): Promise<LicenseInfo>;
   openPack(license: string, packId: string, packText: string): Promise<string>;
+  /** Opens a locked recording (.dvpx) with the key the license holds for the story pack it belongs to. Returns base64. */
+  openRecording(license: string, packId: string, name: string, recording: string): Promise<string>;
 }
 
 const nativeBackend: PremiumBackend = {
@@ -62,6 +64,10 @@ const nativeBackend: PremiumBackend = {
   async openPack(license, packId, packText) {
     const { invoke } = await import('@tauri-apps/api/core');
     return invoke<string>('premium_open_pack', { license, packId, pack: packText });
+  },
+  async openRecording(license, packId, name, recording) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke<string>('premium_open_recording', { license, packId, name, recording });
   }
 };
 
@@ -225,6 +231,27 @@ export async function openEncryptedPack(packId: string, packText: string): Promi
       return { ok: true, bytes: decodeBase64(await b.openPack(c.text, packId, packText)) };
     } catch (e) {
       last = friendly(e, 'That content could not be opened.');
+    }
+  }
+  return { ok: false, error: last };
+}
+
+/**
+ * Opens a downloaded locked recording of a paid story. `packId` is the story pack it belongs to and `name` is
+ * "<voice word>.<story id>". Returns the plain recording bytes.
+ */
+export async function openEncryptedRecording(packId: string, name: string, text: string): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; error: string }> {
+  const b = active();
+  if (!b) return { ok: false, error: 'Add your license file on the Updates page to open this content.' };
+  await loadLicense();
+  const candidates = scanned.filter((s) => s.info.packs.includes(packId));
+  if (!candidates.length) return { ok: false, error: 'Add your license file on the Updates page to open this content.' };
+  let last = 'That recording could not be opened.';
+  for (const c of candidates) {
+    try {
+      return { ok: true, bytes: decodeBase64(await b.openRecording(c.text, packId, name, text)) };
+    } catch (e) {
+      last = friendly(e, 'That recording could not be opened.');
     }
   }
   return { ok: false, error: last };

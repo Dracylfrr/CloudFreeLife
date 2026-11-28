@@ -5,7 +5,7 @@ import { createPrivateKey } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encryptPack, makeLicense, publicKeyBytes } from './lib.mjs';
+import { encryptPack, encryptRecording, makeLicense, publicKeyBytes } from './lib.mjs';
 
 const out = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../src-tauri/fixtures');
 mkdirSync(out, { recursive: true });
@@ -26,6 +26,10 @@ w('fixture_pack_v1.0.0.dreampack', encryptPack(plain, meta, packKey));
 const relabelled = JSON.parse(encryptPack(plain, meta, packKey));
 relabelled.version = '1.0.1';
 w('relabelled.dreampack', JSON.stringify(relabelled));
+// a locked recording: any bytes will do for the test; it is locked with the key of the story pack it belongs to
+const dvp = Buffer.concat([Buffer.from('DVP1'), Buffer.from([0, 0, 0, 0]), Buffer.from('not real audio, only proves the lock', 'utf8')]);
+w('plain.dvp', dvp);
+w('fixture.elodie.the_story.dvpx', encryptRecording(dvp, 'fixture_pack', 'elodie.the_story', packKey));
 const lic = (extra = {}, packs = [{ id: 'fixture_pack', key: packKey.toString('base64') }]) => makeLicense({ id: 'fixture-license', issued: '2026-01-01', packs, ...extra }, pem);
 w('good.dreamlicense', JSON.stringify(lic()));
 w('expired.dreamlicense', JSON.stringify(lic({ expires: '2026-02-01' })));

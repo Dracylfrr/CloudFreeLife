@@ -194,7 +194,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
-        .invoke_handler(tauri::generate_handler![can_self_update, install_update, set_taskbar_icon, install_size, premium::premium_check_license, premium::premium_open_pack])
+        .invoke_handler(tauri::generate_handler![can_self_update, install_update, set_taskbar_icon, install_size, premium::premium_check_license, premium::premium_open_pack, premium::premium_open_recording])
         .run(tauri::generate_context!())
         .expect("error while running Project D.R.E.A.M");
 }

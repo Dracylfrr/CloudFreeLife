@@ -41,9 +41,21 @@ node scripts/voices/make-manifest.mjs voicepacks-release/elodie elodie
 
 ## Publishing a voice
 
-On the project's GitHub page create (or edit) a release with the tag **`voices_<voice word>`**, for example `voices_elodie`, and
-attach every `elodie.*.dvp` file plus `voicepacks.json`. The app only downloads from that exact tag, checks each file's size and
-checksum against `voicepacks.json`, and throws away anything that does not match. To add a new story later, render it, attach
+On the project's GitHub page a release with the tag **`voices_<voice word>`**, for example `voices_elodie`, holds every
+`elodie.*.dvp` file plus `voicepacks.json`. The app only downloads from that exact tag, checks each file's size and
+checksum against `voicepacks.json`, and throws away anything that does not match.
+
+Nothing needs a GitHub login besides `git push`. The workflow `.github/workflows/voices-packs-release.yml` publishes a voice
+from a tagged commit that holds `voice-releases/<word>/` (the files and `voicepacks.json`):
+
+1. In a temporary worktree (`git worktree add --detach ..\voices-tmp main`), copy the voice's folder from
+   `voicepacks-release/<word>` to `voice-releases/<word>`, commit it (`git -c core.autocrlf=false`) and tag that commit
+   `voices_<word>`. Never commit it to `main`: the recordings would stay in the repository for good.
+2. Push only the tag (`git push origin voices_<word>`). The workflow attaches the files to the release (not marked as the latest
+   release, so it is never mistaken for an app update).
+3. When the release shows every file, move the tag to an ordinary commit and push it again
+   (`git tag -f voices_<word> main; git push -f origin voices_<word>`). The release and its download links keep working; the
+   heavy commit is no longer referenced and GitHub drops it later. The workflow runs again and finds nothing to publish. To add a new story later, render it, attach
 its file and replace `voicepacks.json`. Releases are not counted against the repository's size, and each file is well under the
 2 GB limit.
 
@@ -56,5 +68,21 @@ paragraph numbers after the last paragraph of the passage, so they are highlight
 
 ## Every new story needs recordings
 
-When a story or adventure is added, render it in every voice that has a release and attach the files, as above. Premium
-stories are not recorded here: their recordings must go through the encrypted pack route.
+When a story or adventure is added, render it in every voice that has a release and publish the files, as above.
+
+## Paid stories (locked recordings, 2.4.0)
+
+Recordings of paid stories are locked with the key of the story pack they belong to (`hero_adventures`, `lantern_lane`,
+`cozy_collection`), so a license that opens the story also opens its recordings in every voice, and nobody needs a new license.
+Render them exactly like the free ones (from the staged story sources, never from the public repository), then:
+
+```powershell
+node scripts/dlc.mjs lockvoice voicepacks-out\elodie.<story>.dvp ... --pack hero_adventures --out voicepacks-release\elodie
+```
+
+That writes `elodie.<story>.dvpx` (a locked file; nothing readable inside) and adds the story to that voice's
+`voicepacks.json` with `"pack": "hero_adventures"`. Publish the folder as above. In the app a locked recording is not offered
+and not counted until a license covers its story pack; after that it downloads like any other, stays locked on disk and is
+opened with the license each time it is played. The format is described in `scripts/dlc/lib.mjs` and opened in
+`src-tauri/src/premium.rs` (`premium_open_recording`); a throwaway-key test proves the two agree. Run the real packing only on
+your computer: never commit the staged stories, the `.dvpx` files' keys or anything from `~/.dream-dlc`.

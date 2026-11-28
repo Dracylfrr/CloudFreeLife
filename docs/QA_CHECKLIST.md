@@ -38,6 +38,12 @@ Run through this on the **built** app (`npm run tauri build`, then the installed
 - [ ] Splash Wall: all 15 levels open; aim, click-throw, hold-to-charge throw; splat stays in the region; goals count correctly; color match hints; Wash and Save PNG.
 - [ ] Pause with P; minimize the window and confirm CPU drops to ~0.
 
+## 2.4.0 checks (recordings in every voice, locked recordings)
+- [ ] Settings > Voices: every voice shows "22 of 22 stories" on offer (no "coming soon"), Download all fetches a voice with a progress bar, and Remove frees the space.
+- [ ] A story's Voices window offers its recording in the chosen voice; Listen then starts at once and highlights each paragraph.
+- [ ] With no license, no paid-story recording is listed or counted; the sizes and counts only cover the free stories.
+- [ ] With a license that covers a paid story pack and its recordings published: the recording appears, downloads, plays, and still plays after restarting the app; without the license it does not play and the story is read by the voices made on the computer.
+
 ## 2.3.0 checks (recorded stories)
 - [ ] Settings > Voices: all nine voices have a Hear button that plays a sample at once, with no download; Use this voice changes the reading voice; with no internet the rows say so; before a voice is published they say "coming soon".
 - [ ] After a voice's recordings are published: Download all fetches them with a progress bar; a story's Voices window shows its own Download / Remove; the sizes shown are right; removing a voice frees the space.

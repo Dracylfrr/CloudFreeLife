@@ -8,7 +8,9 @@
 //   node scripts/dlc.mjs license --id all-2026 --all         a license for every pack you have packed so far
 //   node scripts/dlc.mjs verify my.dreamlicense              check a license against your public key
 //   node scripts/dlc.mjs addkey lantern_lane hero_adventures   make the keys for packs you plan, so a license can name them before they are packed
-//   node scripts/dlc.mjs list                                packs and keys you hold
+//   node scripts/dlc.mjs lockvoice <file.dvp>... --pack hero_adventures --out voicepacks-release/elodie
+//                                                            lock recordings of a paid story pack (.dvpx) and add them to that voice's list
+//   node scripts/dlc.mjs list                               packs and keys you hold
 //
 // Secrets live in your home folder (~/.dream-dlc): the license signing key and one key per pack.
 // They are never written into the project folder. Back that folder up; if the signing key is lost,
@@ -19,7 +21,7 @@ import { createHash, generateKeyPairSync } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encryptPack, makeLicense, newKey, publicKeyBytes, rustBytes, verifyLicense } from './dlc/lib.mjs';
+import { encryptPack, encryptRecording, makeLicense, newKey, publicKeyBytes, rustBytes, verifyLicense } from './dlc/lib.mjs';
 import { loadManifest, saveManifest, upsertContent } from './lib/release-manifest.mjs';
 
 const HOME = process.env.DREAM_DLC_HOME ? resolve(process.env.DREAM_DLC_HOME) : join(homedir(), '.dream-dlc');
@@ -124,9 +126,38 @@ if (cmd === 'keygen') {
   }
   writeFileSync(KEYS, JSON.stringify(keys, null, 2) + '\n', { mode: 0o600 });
   console.log(`Keys held for: ${Object.keys(keys).join(', ')}`);
+} else if (cmd === 'lockvoice') {
+  // node scripts/dlc.mjs lockvoice <file.dvp> [more.dvp ...] --pack hero_adventures --out voicepacks-release/elodie
+  const pack = opt('pack');
+  const files = [];
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i].startsWith('--')) i++;
+    else files.push(rest[i]);
+  }
+  if (!pack || !opt('out') || files.length === 0) fail('Usage: node scripts/dlc.mjs lockvoice <file.dvp> [...] --pack <story pack id> --out <release folder>');
+  const out = resolve(opt('out'));
+  const key = readKeys()[pack];
+  if (!key) fail(`No key for "${pack}". Pack it first (or: node scripts/dlc.mjs addkey ${pack}).`);
+  mkdirSync(out, { recursive: true });
+  const listPath = join(out, 'voicepacks.json');
+  const list = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')) : { v: 1, stories: {} };
+  for (const f of files) {
+    const bytes = readFileSync(resolve(f));
+    if (bytes.subarray(0, 4).toString() !== 'DVP1') fail(`${f} is not a recording`);
+    const head = JSON.parse(bytes.subarray(8, 8 + bytes.readUInt32LE(4)).toString('utf8'));
+    const name = f.replace(/\\/g, '/').split('/').pop().replace(/\.dvp$/, '');
+    if (name !== `${name.split('.')[0]}.${head.story}`) fail(`${f}: the file name must be <voice word>.${head.story}.dvp`);
+    const asset = `${name}.dvpx`;
+    const locked = Buffer.from(encryptRecording(bytes, pack, name, Buffer.from(key, 'base64')), 'utf8');
+    writeFileSync(join(out, asset), locked);
+    const seconds = Object.values(head.units).reduce((n, u) => n + u.s, 0);
+    list.stories[head.story] = { asset, sha256: createHash('sha256').update(locked).digest('hex'), size: locked.length, seconds: Math.round(seconds), pack };
+  }
+  writeFileSync(listPath, JSON.stringify(list, null, 1));
+  console.log(`Locked ${files.length} recording(s) for ${pack} into ${out}; voicepacks.json lists ${Object.keys(list.stories).length} stories.`);
 } else if (cmd === 'list') {
   console.log(Object.keys(readKeys()).join('\n') || '(no packs yet)');
 } else {
-  console.log('Commands: keygen, addkey, pack, license, verify, list. See the top of scripts/dlc.mjs.');
+  console.log('Commands: keygen, addkey, pack, lockvoice, license, verify, list. See the top of scripts/dlc.mjs.');
   process.exit(cmd ? 1 : 0);
 }

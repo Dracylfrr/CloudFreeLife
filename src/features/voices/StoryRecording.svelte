@@ -4,7 +4,7 @@
   import { toast } from '../../core/feedback';
   import { formatBytes } from '../../core/util';
   import { voiceInfo } from './casts';
-  import { downloadPacks, fetchManifest, hasPack, removePacks, type PackManifest } from './packs';
+  import { downloadPacks, fetchManifest, hasPack, isLocked, readyForLocked, removePacks, type PackManifest } from './packs';
   import { playSample, samplePlaying } from './samples';
 
   // The ready-made recording of one story, in the narrator's voice: hear the voice, download this story, or remove it.
@@ -27,7 +27,8 @@
     error = '';
     if (!v) return;
     void hasPack(v, story).then((h) => live && (here = h));
-    void fetchManifest(v).then((r) => {
+    void fetchManifest(v).then(async (r) => {
+      if (r.ok) await readyForLocked();
       if (!live) return;
       if (r.ok) {
         manifest = r.manifest;
@@ -38,6 +39,8 @@
   });
 
   const entry = $derived(manifest?.stories[storyId]);
+  // a recording of a paid story: it needs the license that opens the story
+  const locked = $derived(isLocked(entry));
 
   async function download() {
     if (!voice || !manifest || !entry) return;
@@ -67,6 +70,7 @@
       <small>
         {#if here}This story is on this computer. It starts at once and works offline.{customCharacters ? ' You changed some character voices, so those are made live instead.' : ''}
         {:else if look === 'loading'}Looking…
+        {:else if look === 'ok' && entry && locked}This paid story has a recording. Add your license on the Updates page to use it.
         {:else if look === 'ok' && entry}A ready-made recording, {formatBytes(entry.size)}. It starts at once and works offline.
         {:else if look === 'ok'}This story has no recording in {voice.name}'s voice yet.
         {:else if look === 'missing'}Recorded stories are coming soon.
@@ -77,7 +81,7 @@
     </div>
     {#if here}
       <Button size="sm" variant="ghost" icon="trash" onclick={remove}>Remove</Button>
-    {:else if look === 'ok' && entry}
+    {:else if look === 'ok' && entry && !locked}
       <Button size="sm" variant="primary" icon="download" disabled={busy} onclick={download}>{busy ? 'Downloading…' : 'Download'}</Button>
     {/if}
   </section>

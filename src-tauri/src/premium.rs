@@ -157,6 +157,51 @@ fn open_pack(license: &str, pack_id: &str, pack_text: &str, public: &[u8; 32], t
         .map_err(|_| cannot())
 }
 
+#[derive(Deserialize)]
+struct Recording {
+    format: u32,
+    pack: String,
+    name: String,
+    nonce: String,
+    data: String,
+}
+
+fn recording_name_ok(s: &str) -> bool {
+    let mut parts = s.splitn(2, '.');
+    let (voice, story) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+    (2..=24).contains(&voice.len())
+        && voice.bytes().all(|b| b.is_ascii_lowercase())
+        && !story.is_empty()
+        && story.len() <= 64
+        && story.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        && !story.starts_with('_')
+}
+
+/// Opens a locked recording (.dvpx) with the key the license holds for the story pack it belongs to.
+fn open_recording(license: &str, pack_id: &str, name: &str, text: &str, public: &[u8; 32], today: &str) -> Result<Vec<u8>, String> {
+    let l = read_license(license, public, today)?;
+    let cannot = || "That recording could not be opened.".to_string();
+    if !pack_id_ok(pack_id) || !recording_name_ok(name) || text.len() > MAX_PACK_BYTES {
+        return Err(cannot());
+    }
+    let entry = l.packs.iter().find(|p| p.id == pack_id).ok_or_else(|| "Your license does not include this content.".to_string())?;
+    let c: Recording = serde_json::from_str(text).map_err(|_| cannot())?;
+    if c.format != 3 || c.pack != pack_id || c.name != name {
+        return Err(cannot());
+    }
+    let key = B64.decode(&entry.key).map_err(|_| cannot())?;
+    let nonce = B64.decode(&c.nonce).map_err(|_| cannot())?;
+    let data = B64.decode(&c.data).map_err(|_| cannot())?;
+    if nonce.len() != 12 || data.len() < 16 {
+        return Err(cannot());
+    }
+    let aad = format!("voice:{}:{}", c.pack, c.name);
+    Aes256Gcm::new_from_slice(&key)
+        .map_err(|_| cannot())?
+        .decrypt(Nonce::from_slice(&nonce), Payload { msg: &data, aad: aad.as_bytes() })
+        .map_err(|_| cannot())
+}
+
 /// Checks a license the person has added and says what it covers.
 #[tauri::command]
 pub fn premium_check_license(license: String) -> Result<LicenseInfo, String> {
@@ -167,6 +212,12 @@ pub fn premium_check_license(license: String) -> Result<LicenseInfo, String> {
 #[tauri::command]
 pub fn premium_open_pack(license: String, pack_id: String, pack: String) -> Result<String, String> {
     open_pack(&license, &pack_id, &pack, &LICENSE_PUBLIC_KEY, &today_iso()).map(|b| B64.encode(b))
+}
+
+/// Decrypts a downloaded recording with the license's key for its story pack. The result is the plain recording, as base64.
+#[tauri::command]
+pub fn premium_open_recording(license: String, pack_id: String, name: String, recording: String) -> Result<String, String> {
+    open_recording(&license, &pack_id, &name, &recording, &LICENSE_PUBLIC_KEY, &today_iso()).map(|b| B64.encode(b))
 }
 
 #[cfg(test)]
@@ -253,6 +304,36 @@ mod tests {
         assert!(open_pack(GOOD, "fixture_pack", &flipped, &public(), TODAY).is_err());
         assert!(open_pack(GOOD, "fixture_pack", "{}", &public(), TODAY).is_err());
         assert!(open_pack(GOOD, "../etc", PACK, &public(), TODAY).is_err());
+    }
+
+    const RECORDING: &str = include_str!("../fixtures/fixture.elodie.the_story.dvpx");
+    const PLAIN_RECORDING: &[u8] = include_bytes!("../fixtures/plain.dvp");
+
+    #[test]
+    fn a_locked_recording_made_by_the_author_tool_opens_with_the_license_of_its_story_pack() {
+        assert_eq!(open_recording(GOOD, "fixture_pack", "elodie.the_story", RECORDING, &public(), TODAY).unwrap(), PLAIN_RECORDING);
+    }
+
+    #[test]
+    fn a_locked_recording_stays_shut_for_the_wrong_license_name_pack_or_edit() {
+        assert_eq!(open_recording(OTHER_PACK, "fixture_pack", "elodie.the_story", RECORDING, &public(), TODAY).unwrap_err(), "Your license does not include this content.");
+        assert!(open_recording(WRONG_KEY, "fixture_pack", "elodie.the_story", RECORDING, &public(), TODAY).is_err());
+        assert!(open_recording(EXPIRED, "fixture_pack", "elodie.the_story", RECORDING, &public(), TODAY).is_err());
+        // relabelled as another voice or story, or for another pack
+        assert!(open_recording(GOOD, "fixture_pack", "wren.the_story", RECORDING, &public(), TODAY).is_err());
+        assert!(open_recording(GOOD, "fixture_pack", "elodie.other_story", RECORDING, &public(), TODAY).is_err());
+        assert!(open_recording(GOOD, "some_other_pack", "elodie.the_story", RECORDING, &public(), TODAY).is_err());
+        // a story pack file is not a recording and the reverse
+        assert!(open_recording(GOOD, "fixture_pack", "elodie.the_story", PACK, &public(), TODAY).is_err());
+        assert!(open_pack(GOOD, "fixture_pack", RECORDING, &public(), TODAY).is_err());
+        let flipped = RECORDING.replace("\"data\":\"", "\"data\":\"AAAA");
+        assert!(open_recording(GOOD, "fixture_pack", "elodie.the_story", &flipped, &public(), TODAY).is_err());
+        for bad in ["", "{}", "junk"] {
+            assert!(open_recording(GOOD, "fixture_pack", "elodie.the_story", bad, &public(), TODAY).is_err());
+        }
+        for name in ["../x", "elodie", "Elodie.the_story", "elodie.", ".story", "elodie.the story"] {
+            assert!(open_recording(GOOD, "fixture_pack", name, RECORDING, &public(), TODAY).is_err(), "{name}");
+        }
     }
 
     #[test]

@@ -6,7 +6,7 @@
   import { formatBytes } from '../../core/util';
   import { settings, updateSettings } from '../../core/settings';
   import { VOICES, withoutNarrator, type Voice } from './casts';
-  import { downloadPacks, fetchManifest, installedPacks, removePacks, totalBytes, type PackManifest } from './packs';
+  import { downloadPacks, fetchManifest, installedPacks, isLocked, readyForLocked, removePacks, totalBytes, type PackManifest } from './packs';
   import { playSample, samplePlaying, stopSample } from './samples';
 
   // Every voice with a sample to hear at once, and its ready-made stories to download (all, or one at a time from a story's own Voices window).
@@ -21,6 +21,7 @@
 
   async function look(v: Voice) {
     rows[v.id] = { state: 'loading' };
+    await readyForLocked();
     have[v.id] = await installedPacks(v);
     const r = await fetchManifest(v);
     rows[v.id] = r.ok ? { state: 'ok', manifest: r.manifest } : { state: r.reason === 'missing' ? 'missing' : 'offline' };
@@ -34,8 +35,10 @@
   const wanted = (v: Voice) => {
     const r = rows[v.id];
     if (r?.state !== 'ok') return [] as string[];
-    return Object.keys(r.manifest.stories).filter((s) => have[v.id]?.[s] !== r.manifest.stories[s].sha256);
+    return Object.keys(r.manifest.stories).filter((s) => !isLocked(r.manifest.stories[s]) && have[v.id]?.[s] !== r.manifest.stories[s].sha256);
   };
+  // the stories on offer: recordings of paid stories only count once a license opens them
+  const offered = (m: PackManifest) => Object.keys(m.stories).filter((s) => !isLocked(m.stories[s])).length;
 
   async function hear(v: Voice) {
     sampleFailed = '';
@@ -85,7 +88,7 @@
             {#if !r || r.state === 'loading'}Looking…
             {:else if r.state === 'missing'}Recorded stories are coming soon.
             {:else if r.state === 'offline'}Connect to the internet to see what is available.
-            {:else}{count(v)} of {Object.keys(r.manifest.stories).length} stories on this computer{#if wanted(v).length} · {formatBytes(totalBytes(r.manifest, wanted(v)))} to download{/if}{/if}
+            {:else}{count(v)} of {offered(r.manifest)} stories on this computer{#if wanted(v).length} · {formatBytes(totalBytes(r.manifest, wanted(v)))} to download{/if}{/if}
           </small>
         </div>
         <div class="acts">

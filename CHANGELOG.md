@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and the project uses [Semantic Versioning](https://semver.org).
 
+## [2.4.0]
+
+### Added
+- **Recorded stories are ready in all nine voices.** Open Settings > Voices, hear a voice, and download its stories (all of them, or one at a time from a story's own Voices window). They start at once and work offline.
+- **Paid stories can be recorded too.** A recording of a paid story is kept locked and opens with the license that opens the story, so no new license is needed. It shows up in a voice's list once your license covers that story.
+
+### Changed
+- Recorded stories are published one voice at a time, and adding a voice or a story no longer needs an app update.
+
 ## [2.3.0]
 
 ### Added

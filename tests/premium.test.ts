@@ -16,7 +16,7 @@ import { installContentUpdate, runUpdateCheck } from '../src/features/updates/up
 import { addLicense, licenseState, licensedIds, loadLicense, openEncryptedPack, removeLicense, setPremiumBackend, type LicenseInfo } from '../src/features/premium/license';
 // the author's tool is plain JavaScript, so it has no type declarations
 // @ts-ignore
-import { decryptPack, encryptPack, makeLicense, newKey, verifyLicense } from '../scripts/dlc/lib.mjs';
+import { decryptPack, decryptRecording, encryptPack, makeLicense, newKey, verifyLicense } from '../scripts/dlc/lib.mjs';
 import { readAllText } from './helpers/diskTree';
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -45,6 +45,19 @@ const fakeNative = {
       return decryptPack(packText, Buffer.from(entry.key, 'base64')).toString('base64');
     } catch {
       throw 'That content could not be opened.';
+    }
+  },
+  async openRecording(license: string, packId: string, name: string, recording: string): Promise<string> {
+    const l = JSON.parse(license);
+    if (!verifyLicense(l, publicPem)) throw 'That file is not a valid license.';
+    const entry = l.packs.find((p: { id: string }) => p.id === packId);
+    if (!entry) throw 'Your license does not include this content.';
+    const c = JSON.parse(recording);
+    if (c.pack !== packId || c.name !== name) throw 'That recording could not be opened.';
+    try {
+      return decryptRecording(recording, Buffer.from(entry.key, 'base64')).toString('base64');
+    } catch {
+      throw 'That recording could not be opened.';
     }
   }
 };
