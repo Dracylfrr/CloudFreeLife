@@ -1,0 +1,39 @@
+name: Recorded stories release
+
+# Publishes one voice's recorded stories (see docs/VOICEPACKS.md). Push a tag such as voices_elodie on a commit that holds
+# voice-releases/elodie/ (the voice's .dvp files and its voicepacks.json). The files are attached to the release as they are.
+# Afterwards the tag is moved to an ordinary commit, which starts this workflow again; with no files there it does nothing.
+on:
+  push:
+    tags: ['voices_[a-z]*', '!voices_v[0-9]*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is there a voice to publish for this tag?
+        id: chk
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          WORD="${TAG#voices_}"
+          if ! [[ "$WORD" =~ ^[a-z]+$ ]]; then echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if ls "voice-releases/$WORD/"*.dvp >/dev/null 2>&1 && [ -f "voice-releases/$WORD/voicepacks.json" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "word=$WORD" >> "$GITHUB_OUTPUT"
+            echo "Publishing $(ls voice-releases/$WORD/*.dvp | wc -l) recordings for $WORD."
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "No recordings to publish in this commit."
+          fi
+      - uses: softprops/action-gh-release@v2
+        if: steps.chk.outputs.publish == 'true'
+        with:
+          name: "Recorded stories - ${{ steps.chk.outputs.word }}"
+          body: "Recorded stories read in one voice. You do not need to download these yourself: the app fetches and checks them for you."
+          make_latest: "false"
+          files: voice-releases/${{ steps.chk.outputs.word }}/*
