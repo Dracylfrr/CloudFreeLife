@@ -9,7 +9,8 @@
  * Open one of:
  *   /scripts/voices/render.html?path=stories/relaxing/<story>&voice=bf_emma     one story
  *   /scripts/voices/render.html?all=1&voice=bf_emma                            every free story (add resume=1 to skip finished ones)
- *   /scripts/voices/render.html?samples=1                                      the short sample of every voice
+ *   /scripts/voices/render.html?all=1&paid=1&voice=bf_emma                     every paid story (start the server with the private packs folder)
+ *   /scripts/voices/render.html?samples=1                                     the short sample of every voice
  * Files go to the little local server started by scripts/voices/pack-server.mjs.
  */
 import { phonemize } from 'phonemizer';
@@ -54,7 +55,8 @@ async function getBytes(url: string) {
 
 async function loadUnits(path: string): Promise<{ id: string; cast: CastMember[] | undefined; units: Unit[] }> {
   for (const f of ['story.json', 'adventure.json']) {
-    const r = await fetch(`/content/${path}/${f}`);
+    // a paid story (paid/<pack>/stories/...) comes from the local server, which reads the private packs folder
+    const r = await fetch(path.startsWith('paid/') ? `${SERVER}/${path}/${f}` : `/content/${path}/${f}`);
     // an unknown file is answered with the app's own page, so only a real JSON answer counts
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) continue;
     const j = await r.json();
@@ -229,7 +231,7 @@ async function main() {
     (window as unknown as { __done: boolean }).__done = true;
     return;
   }
-  const paths = q.get('all') === '1' ? ((await getJson(`${SERVER}/list`)) as string[]) : PATH.split(',').filter(Boolean);
+  const paths = q.get('all') === '1' ? ((await getJson(`${SERVER}/list${q.get('paid') === '1' ? '?paid=1' : ''}`)) as string[]) : PATH.split(',').filter(Boolean);
   // several voices in one run: voice=bf_emma,af_nicole,...
   for (const voiceId of VOICE.split(',').filter(Boolean)) {
     const voice = voiceInfo(voiceId);

@@ -22,10 +22,11 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           WORD="${TAG#voices_}"
           if ! [[ "$WORD" =~ ^[a-z]+$ ]]; then echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if ls "voice-releases/$WORD/"*.dvp >/dev/null 2>&1 && [ -f "voice-releases/$WORD/voicepacks.json" ]; then
+          # .dvp are open recordings; .dvpx are locked recordings of paid stories (nothing readable inside)
+          if ls "voice-releases/$WORD/"*.dvp "voice-releases/$WORD/"*.dvpx >/dev/null 2>&1 && [ -f "voice-releases/$WORD/voicepacks.json" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "word=$WORD" >> "$GITHUB_OUTPUT"
-            echo "Publishing $(ls voice-releases/$WORD/*.dvp | wc -l) recordings for $WORD."
+            echo "Publishing $(ls voice-releases/$WORD/ | grep -c 'dvpx\?$') recordings for $WORD."
           else
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "No recordings to publish in this commit."

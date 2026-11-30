@@ -74,14 +74,25 @@ When a story or adventure is added, render it in every voice that has a release 
 
 Recordings of paid stories are locked with the key of the story pack they belong to (`hero_adventures`, `lantern_lane`,
 `cozy_collection`), so a license that opens the story also opens its recordings in every voice, and nobody needs a new license.
-Render them exactly like the free ones (from the staged story sources, never from the public repository), then:
+The stories are read from the private repository's built packs (`projectDreamResources/packs/<pack>/content`), never from the
+public repository. Give the server that folder as its fifth argument and render with `paid=1`:
 
 ```powershell
-node scripts/dlc.mjs lockvoice voicepacks-out\elodie.<story>.dvp ... --pack hero_adventures --out voicepacks-release\elodie
+node scripts/voices/pack-server.mjs voicepacks-out-paid <voices folder> content ..\projectDreamResources\packs
+# then open: http://localhost:1420/scripts/voices/render.html?all=1&paid=1&voice=bf_emma&resume=1
 ```
 
-That writes `elodie.<story>.dvpx` (a locked file; nothing readable inside) and adds the story to that voice's
-`voicepacks.json` with `"pack": "hero_adventures"`. Publish the folder as above. In the app a locked recording is not offered
+(`<voices folder>` is the one with `model-fast.onnx`, `tokenizer.json` and the `.bin` voices.) Then lock everything that was
+rendered; the tool knows which pack each story belongs to:
+
+```powershell
+node scripts/voices/lock-paid.mjs voicepacks-out-paid ..\projectDreamResources\packs
+```
+
+That writes `voicepacks-paid/<word>/<word>.<story>.dvpx` (a locked file; nothing readable inside) and a `voicepacks.json` that
+lists the voice's free recordings plus the locked ones (`"pack": "hero_adventures"` and so on). Publish that folder as above;
+the release then gains only the locked files and the complete list. (To lock one pack by hand:
+`node scripts/dlc.mjs lockvoice <files> --pack hero_adventures --out <folder>`.) In the app a locked recording is not offered
 and not counted until a license covers its story pack; after that it downloads like any other, stays locked on disk and is
 opened with the license each time it is played. The format is described in `scripts/dlc/lib.mjs` and opened in
 `src-tauri/src/premium.rs` (`premium_open_recording`); a throwaway-key test proves the two agree. Run the real packing only on
