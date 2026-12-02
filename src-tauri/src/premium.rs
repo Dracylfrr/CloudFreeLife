@@ -362,4 +362,34 @@ mod tests {
         assert_eq!(civil(11_017), (2000, 3, 1));
         assert_eq!(civil(19_782), (2024, 2, 29));
     }
+
+    /// Run by hand with the author's real license and recordings downloaded from the public releases:
+    ///   DREAM_REAL_LICENSE=<file.dreamlicense> DREAM_REAL_DIR=<folder of .dvpx> cargo test real_license -- --ignored --nocapture
+    /// Uses the app's real public key, so it proves the published files open for a real license, and only for the right pack.
+    #[test]
+    #[ignore]
+    fn real_license_opens_real_published_recordings() {
+        let license = std::fs::read_to_string(std::env::var("DREAM_REAL_LICENSE").expect("set DREAM_REAL_LICENSE")).unwrap();
+        let dir = std::env::var("DREAM_REAL_DIR").expect("set DREAM_REAL_DIR");
+        let today = today_iso();
+        let mut opened = 0;
+        for f in std::fs::read_dir(dir).unwrap() {
+            let path = f.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("dvpx") {
+                continue;
+            }
+            let name = path.file_stem().unwrap().to_str().unwrap().to_string();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let pack = serde_json::from_str::<Recording>(&text).unwrap().pack;
+            let plain = open_recording(&license, &pack, &name, &text, &LICENSE_PUBLIC_KEY, &today).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(&plain[..4], b"DVP1", "{name}");
+            // a different pack, or another recording's name, must be refused
+            let other = if pack == "hero_adventures" { "lantern_lane" } else { "hero_adventures" };
+            assert!(open_recording(&license, other, &name, &text, &LICENSE_PUBLIC_KEY, &today).is_err(), "{name} opened for {other}");
+            assert!(open_recording(&license, &pack, "elodie.not_this_one", &text, &LICENSE_PUBLIC_KEY, &today).is_err(), "{name} opened under another name");
+            println!("opened {name} ({pack}, {} bytes)", plain.len());
+            opened += 1;
+        }
+        assert!(opened > 0, "no .dvpx files found");
+    }
 }
