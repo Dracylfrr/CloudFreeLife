@@ -1,1 +1,1 @@
-Pause and stop any download, and stories that start at once
+Downloaded recordings now always play offline

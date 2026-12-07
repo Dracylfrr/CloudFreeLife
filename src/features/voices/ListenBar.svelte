@@ -74,6 +74,14 @@
     if (recording && play(recording)) return;
     const mine = ++token;
     listenState.set({ status: 'loading', para: -1, index: 0, total: 0, message: 'Looking for the recording…' });
+    // it may have arrived since this bar looked (downloaded from Customize or Settings), or still be loading: look on
+    // this computer first, so a recording that is here always plays, even offline
+    const here = await loadPack(voice, storyId);
+    if (mine !== token) return;
+    if (here) {
+      recording = here;
+      if (play(here)) return;
+    }
     await readyForLocked();
     const m = await getManifest(voice);
     if (mine !== token) return;

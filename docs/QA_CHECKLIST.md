@@ -38,6 +38,9 @@ Run through this on the **built** app (`npm run tauri build`, then the installed
 - [ ] Splash Wall: all 15 levels open; aim, click-throw, hold-to-charge throw; splat stays in the region; goals count correctly; color match hints; Wash and Save PNG.
 - [ ] Pause with P; minimize the window and confirm CPU drops to ~0.
 
+## 2.7.1 checks (Listen offline)
+- [ ] Download a story's recording, turn the internet off, press Listen: it plays at once with no message about connecting.
+
 ## 2.7.0 checks (downloads you can pause, recordings only)
 - [ ] Updates: start the app update or a content install: a bar shows how far it is with Pause and Stop. Pause: it stops moving; Keep going: it carries on from where it was (not from 0). Stop: a calm message, nothing installed, Install can be pressed again.
 - [ ] A story whose recording is not downloaded: Listen shows "Getting the recording" with Pause and Stop, then plays. Press Listen again later with the internet off: it plays at once.

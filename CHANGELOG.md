@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and the project uses [Semantic Versioning](https://semver.org).
 
+## [2.7.1]
+
+### Fixed
+- **Listen plays a downloaded recording even when the internet is off.** If a story's recording was already on this computer, Listen could still try to go online first in some cases. It now always looks on this computer first and starts at once.
+
 ## [2.7.0]
 
 ### Added

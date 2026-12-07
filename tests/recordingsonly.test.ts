@@ -42,6 +42,13 @@ describe('Voices are recordings only', () => {
     expect(bar).not.toMatch(/speakLine|startEngine|modelReady/);
   });
 
+  it('Listen looks on this computer before going online, so a recording that is here plays even offline', () => {
+    const bar = read('src/features/voices/ListenBar.svelte');
+    const start = bar.slice(bar.indexOf('async function start()'));
+    expect(start.indexOf('await loadPack(voice, storyId)')).toBeGreaterThan(-1);
+    expect(start.indexOf('await loadPack(voice, storyId)')).toBeLessThan(start.indexOf('await getManifest(voice)'));
+  });
+
   it('the readers do not hand the bar a cast or extra lines any more', () => {
     for (const f of ['src/features/stories/StoryReader.svelte', 'src/features/stories/AdventurePlayer.svelte']) {
       const src = read(f);
