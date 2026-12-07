@@ -13,6 +13,7 @@
 import { GITHUB_REPO } from '../../core/config';
 import { getStorage } from '../../core/storage';
 import { digestsEqual, sha256Hex } from '../updates/checksum';
+import { DownloadStopped, type DownloadControl } from '../updates/control';
 import { defaultHttpGet, type HttpGet } from '../updates/http';
 import { isTrustedDownloadUrl } from '../updates/release';
 import { licensedIds, loadLicense, openEncryptedRecording } from '../premium/license';
@@ -84,6 +85,17 @@ export async function fetchManifest(voice: Pick<Voice, 'pack'>, get: HttpGet = d
   } catch {
     return { ok: false, reason: 'offline' };
   }
+}
+
+const manifests = new Map<string, { at: number; manifest: PackManifest }>();
+
+/** The list of a voice's recordings, asked for once and remembered for ten minutes (so Listen does not ask every time). */
+export async function getManifest(voice: Pick<Voice, 'pack'>, get: HttpGet = defaultHttpGet): Promise<ManifestResult> {
+  const hit = manifests.get(voice.pack);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return { ok: true, manifest: hit.manifest };
+  const r = await fetchManifest(voice, get);
+  if (r.ok) manifests.set(voice.pack, { at: Date.now(), manifest: r.manifest });
+  return r;
 }
 
 // ------------------------------------------------------------------ what is on this computer
@@ -163,15 +175,18 @@ export async function loadPack(voice: Pick<Voice, 'pack'>, story: string): Promi
 
 // ------------------------------------------------------------------ downloading and removing
 
-export type PackResult = { ok: true; count: number } | { ok: false; message: string };
+export type PackResult = { ok: true; count: number } | { ok: false; message: string; stopped?: boolean };
 
-async function fetchOne(voice: Voice, story: string, e: PackEntry, get: HttpGet, onBytes: (n: number) => void): Promise<string | null> {
+const STOPPED = 'The download was stopped. What was already downloaded is kept.';
+
+async function fetchOne(voice: Voice, story: string, e: PackEntry, get: HttpGet, onBytes: (n: number) => void, control?: DownloadControl): Promise<string | null> {
   const url = packUrl(voice, e.asset);
   if (!isTrustedDownloadUrl(url, packTag(voice), e.asset)) return 'The download address was not trusted.';
   let res;
   try {
-    res = await get(url, { accept: 'application/octet-stream', maxBytes: e.size + 1024, timeoutMs: 10 * 60 * 1000, onProgress: (d) => onBytes(d) });
-  } catch {
+    res = await get(url, { accept: 'application/octet-stream', maxBytes: e.size + 1024, timeoutMs: 10 * 60 * 1000, onProgress: (d) => onBytes(d), control });
+  } catch (err) {
+    if (err instanceof DownloadStopped) return STOPPED;
     return 'The recordings could not be downloaded. Check your connection and try again; what was already downloaded is kept.';
   }
   if (res.status === 404) return 'This recording is not available to download yet.';
@@ -211,7 +226,7 @@ async function fetchOne(voice: Voice, story: string, e: PackEntry, get: HttpGet,
  * Downloads some stories (the ones named, or all in the list) that are not here yet or have a newer recording,
  * one at a time. Safe to run again after a failure: what is already in place is not fetched twice.
  */
-export async function downloadPacks(voice: Voice, manifest: PackManifest, only?: string[], onProgress: (doneBytes: number, totalBytes: number) => void = () => {}, get: HttpGet = defaultHttpGet): Promise<PackResult> {
+export async function downloadPacks(voice: Voice, manifest: PackManifest, only?: string[], onProgress: (doneBytes: number, totalBytes: number) => void = () => {}, get: HttpGet = defaultHttpGet, control?: DownloadControl): Promise<PackResult> {
   await readyForLocked();
   const have = await readIndex(voice);
   const wanted = (only ?? Object.keys(manifest.stories)).filter((s) => manifest.stories[s] && !isLocked(manifest.stories[s]));
@@ -223,8 +238,8 @@ export async function downloadPacks(voice: Voice, manifest: PackManifest, only?:
   for (const s of todo) {
     const e = manifest.stories[s];
     const base = done;
-    const err = await fetchOne(voice, s, e, get, (d) => onProgress(Math.min(total, base + d), total));
-    if (err) return { ok: false, message: err };
+    const err = await fetchOne(voice, s, e, get, (d) => onProgress(Math.min(total, base + d), total), control);
+    if (err) return { ok: false, message: err, ...(err === STOPPED ? { stopped: true } : {}) };
     have[s] = e.sha256;
     await writeIndex(voice, have);
     done = base + e.size;

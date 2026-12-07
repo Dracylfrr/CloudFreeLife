@@ -11,7 +11,8 @@
   import Toggle from '../../ui/Toggle.svelte';
   import { listInstalledPacks, uninstallPack, type InstalledPackRecord } from './packs';
   import { addLicense, describeLicense, edition, licenseState, loadLicense, removeLicense } from '../premium/license';
-  import { canSelfUpdate, checkForUpdates, describeUpdate, installUpdate, revealPath, updateKey, updateState } from './updater';
+  import { canSelfUpdate, checkForUpdates, describeUpdate, installUpdate, pauseDownload, resumeDownload, revealPath, stopDownload, updateKey, updateState } from './updater';
+  import DownloadControls from '../../ui/DownloadControls.svelte';
   import type { UpdateItem } from './release';
 
   let installed = $state<InstalledPackRecord[]>([]);
@@ -54,7 +55,7 @@
 
   async function install(u: UpdateItem) {
     const r = await installUpdate(u);
-    toast(r.message, r.ok ? 'success' : 'error', 4500);
+    toast(r.message, r.ok ? 'success' : r.message === 'The download was stopped.' ? 'info' : 'error', 4500);
     if (r.ok && u.kind === 'content') await refreshInstalled();
   }
 
@@ -109,6 +110,7 @@
   {#each appUpdates as u (updateKey(u))}
     {#if u.kind === 'app'}
       {@const busy = $updateState.busy.includes(updateKey(u))}
+      {@const dl = $updateState.progress[updateKey(u)]}
       {@const saved = $updateState.installers[updateKey(u)]}
       <article class="release">
         <div class="versions" aria-label="Version change">
@@ -138,6 +140,8 @@
           <div class="btns">
             {#if saved}
               <Button size="sm" variant="mint" icon="folder" onclick={() => revealPath(saved)}>Show installer</Button>
+            {:else if dl}
+              <DownloadControls done={dl.done} total={dl.total || u.asset?.size || 0} paused={dl.paused} onpause={() => pauseDownload(updateKey(u))} onresume={() => resumeDownload(updateKey(u))} onstop={() => stopDownload(updateKey(u))} />
             {:else if u.asset}
               <Button variant="primary" icon="download" disabled={busy} onclick={() => install(u)}>{busy ? (selfUpdate ? 'Updating…' : 'Downloading…') : selfUpdate ? 'Update now' : 'Install'}</Button>
             {/if}
@@ -154,6 +158,7 @@
       {#each contentUpdates as u (updateKey(u))}
         {#if u.kind === 'content'}
           {@const busy = $updateState.busy.includes(updateKey(u))}
+          {@const dl = $updateState.progress[updateKey(u)]}
           <article class="item">
             <div class="badge"><Icon name="book" size={22} /></div>
             <div class="body">
@@ -162,7 +167,11 @@
               <p class="fine">v{u.version} · {formatBytes(u.asset.size)} · checksum verified before installing</p>
             </div>
             <div class="btns">
-              <Button size="sm" variant="primary" icon="download" disabled={busy} onclick={() => install(u)}>{busy ? 'Installing…' : 'Install'}</Button>
+              {#if dl}
+                <DownloadControls done={dl.done} total={dl.total || u.asset.size} paused={dl.paused} onpause={() => pauseDownload(updateKey(u))} onresume={() => resumeDownload(updateKey(u))} onstop={() => stopDownload(updateKey(u))} />
+              {:else}
+                <Button size="sm" variant="primary" icon="download" disabled={busy} onclick={() => install(u)}>{busy ? 'Installing…' : 'Install'}</Button>
+              {/if}
             </div>
           </article>
         {/if}

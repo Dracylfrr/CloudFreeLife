@@ -7,7 +7,6 @@ import { flushStoryProgress, loadStoryProgress } from './features/stories/progre
 import { loadMeditationProgress, meditationProgress } from './features/meditation/progress';
 import { loadMovementProgress, movementProgress } from './features/movement/progress';
 import { gamesProgress, loadGamesProgress } from './features/minigames/progress';
-import { applyWindowIcon } from './core/appIcon';
 import { albums, loadAlbums } from './features/gallery/albums';
 import { onBeforeLeave, runLeaveGuards } from './core/router';
 import { applyUiScale } from './core/display';
@@ -31,7 +30,6 @@ async function boot() {
   settings.subscribe((s) => {
     applySettingsToDocument(s);
     void applyUiScale(s.uiScale);
-    void applyWindowIcon(s.appIcon);
   });
   // Follow System: re-apply when the operating system flips between light and dark.
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => applySettingsToDocument(getSettings()));

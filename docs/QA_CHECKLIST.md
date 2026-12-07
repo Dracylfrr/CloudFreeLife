@@ -38,6 +38,17 @@ Run through this on the **built** app (`npm run tauri build`, then the installed
 - [ ] Splash Wall: all 15 levels open; aim, click-throw, hold-to-charge throw; splat stays in the region; goals count correctly; color match hints; Wash and Save PNG.
 - [ ] Pause with P; minimize the window and confirm CPU drops to ~0.
 
+## 2.7.0 checks (downloads you can pause, recordings only)
+- [ ] Updates: start the app update or a content install: a bar shows how far it is with Pause and Stop. Pause: it stops moving; Keep going: it carries on from where it was (not from 0). Stop: a calm message, nothing installed, Install can be pressed again.
+- [ ] A story whose recording is not downloaded: Listen shows "Getting the recording" with Pause and Stop, then plays. Press Listen again later with the internet off: it plays at once.
+- [ ] Customize on a story: Only this story + another voice changes just this story (another story still uses the voice for all); All stories and adventures changes every story and adventure. Hear plays the sample. "Use the voice for all stories" undoes a story's own voice.
+- [ ] Speed: the slider in Customize and Settings > Voices goes from 0.5× to 2×; the speed button while playing goes 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2 and round again; the voice keeps its pitch.
+- [ ] Settings > Voices: Download all shows Pause and Stop; stopping keeps the stories already downloaded.
+- [ ] A story with no recording in the chosen voice says so instead of playing; the app never asks to download speech model files.
+- [ ] Settings > Storage on a computer that had the old voices: **Old voices** is listed with Remove, asks first, and frees the space.
+- [ ] Settings > Display has no App icon section; the corner logo and the taskbar show the original cloud.
+- [ ] The installer is smaller than 2.6.0's (no speech engine files).
+
 ## 2.6.0 checks (wallpapers)
 - [ ] With no premium pack that carries wallpapers installed, Settings > Display shows no Wallpaper section and the background is as before.
 - [ ] After installing the updated Lantern Lane, Cozy Collection and Hero Adventures packs (1.1.0), Settings > Display > Wallpaper lists a Plain card, one open wallpaper and one locked wallpaper per pack; each locked card says what to read and how far along it is.

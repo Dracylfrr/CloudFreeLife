@@ -117,7 +117,9 @@ The app checks a theme before using it, and skips it (without any harm) if it fa
 
 Installed themes appear after the built-in ones in Settings, Display. If a chosen theme is removed, the default theme shows and the choice is remembered in case the pack comes back.
 
-## App icon (1.4)
+## App icon (1.4, taken out of Settings in 2.7.0)
+
+Since 2.7.0 the choice is no longer offered: Windows kept the original icon on the taskbar, so the picker was removed and the app always shows the original cloud. The drawing code below is kept for the corner logo.
 
 Settings, Display, *App icon* offers five little cloud icons. They are defined in `src/core/appIcon.ts` as a short list of colors (three background stops, the cloud, the paint mark and the sparkles), and one function draws the same cloud with those colors, so adding a sixth icon is one more line in `APP_ICONS`.
 

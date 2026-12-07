@@ -32,7 +32,6 @@
   const found = $derived($storyProgress.adventures[aid]?.endings ?? []);
   const step = $derived(run.path.length);
   // when listening, the choices are read after the passage
-  const choiceLines = $derived((node?.choices ?? []).map((c, i) => `Choice ${i + 1}. ${c.text}.`));
 
   async function commit(next: AdventureRun) {
     run = next;
@@ -98,7 +97,7 @@
       {/if}
 
       {#if node}
-        <ListenBar storyId={aid} title={adv.name} cast={adv.cast} paragraphs={node.text} extras={choiceLines} unit={currentId(run)} />
+        <ListenBar storyId={aid} title={adv.name} paragraphs={node.text} unit={currentId(run)} />
         {#key currentId(run)}
           <div class="text" class:end={!!ending}>
             {#if ending}

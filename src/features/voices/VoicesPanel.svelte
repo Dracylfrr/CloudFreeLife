@@ -5,31 +5,35 @@
   import Slider from '../../ui/Slider.svelte';
   import Select from '../../ui/Select.svelte';
   import Icon from '../../ui/Icon.svelte';
-  import { SAMPLE_LINE, SPEED_MAX, SPEED_MIN, VOICES, voiceInfo } from './casts';
-  import { previewVoice, stopListening } from './player';
-  import { listenState } from './player';
-  import { closeVoices, modelReady, resetVoices, saveVoice, speakersFor, voicesPanel } from './state';
-  import VoiceSetup from './VoiceSetup.svelte';
+  import { VOICES, voiceInfo } from './casts';
+  import { SPEED_HIGH, SPEED_LOW, setRecordingSpeed, stopListening } from './player';
+  import { closeVoices, hasOwnNarrator, narratorFor, resetNarrator, saveNarrator, saveNarratorForAll, voicesPanel } from './state';
+  import { playSample, samplePlaying, stopSample } from './samples';
   import StoryRecording from './StoryRecording.svelte';
 
+  // Customize: the voice that reads this story (only this story, or every story and adventure) and how fast.
   let dialog = $state<HTMLDivElement | undefined>();
   let opener: HTMLElement | null = null;
-  let heard = $state('');
+  let scope = $state<'story' | 'all'>('all');
+  let failed = $state('');
 
   const target = $derived($voicesPanel);
   // read again whenever a choice is saved
-  const speakers = $derived(target ? ($settings.voiceCasts, $settings.voiceNarrator, $settings.voiceNarratorSpeed, speakersFor(target.storyId, target.cast)) : []);
-  const anyCustom = $derived(speakers.some((s) => s.custom));
+  const voiceId = $derived(target ? ($settings.voiceCasts, $settings.voiceNarrator, narratorFor(target.storyId)) : '');
+  const own = $derived(target ? ($settings.voiceCasts, hasOwnNarrator(target.storyId)) : false);
   const options = VOICES.map((v) => ({ value: v.id, label: `${v.name} · ${v.accent} · ${v.feel}` }));
 
   $effect(() => {
     if (target) {
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      scope = hasOwnNarrator(target.storyId) ? 'story' : 'all';
+      failed = '';
       void tick().then(() => dialog?.focus());
     }
   });
 
   function close() {
+    stopSample();
     stopListening();
     closeVoices();
     opener?.focus();
@@ -41,9 +45,15 @@
       close();
     }
   }
-  function hear(id: string, name: string, voice: string, speed: number, isNarrator: boolean) {
-    heard = id;
-    void previewVoice(isNarrator ? SAMPLE_LINE : `Hello, I am ${name}. ${SAMPLE_LINE}`, voice, speed);
+  function choose(v: string) {
+    if (!target) return;
+    if (scope === 'story') saveNarrator(target.storyId, v);
+    else saveNarratorForAll(v);
+  }
+  async function hear() {
+    const v = voiceInfo(voiceId);
+    failed = '';
+    if (v && !(await playSample(v))) failed = v.name;
   }
 </script>
 
@@ -56,57 +66,42 @@
       <header>
         <div>
           <p class="eyebrow">Read aloud</p>
-          <h2 id="voices-title">Voices for {target.title}</h2>
+          <h2 id="voices-title">Customize {target.title}</h2>
         </div>
         <button class="x" aria-label="Close" onclick={close}>×</button>
       </header>
 
-      {#if speakers[0]}<StoryRecording storyId={target.storyId} voiceId={speakers[0].voice} customCharacters={speakers.slice(1).some((x) => x.custom)} />{/if}
+      <section>
+        <h3 class="mini">Voice</h3>
+        <div class="scope" role="radiogroup" aria-label="Where the voice applies">
+          <button class="chip" class:on={scope === 'story'} role="radio" aria-checked={scope === 'story'} onclick={() => (scope = 'story')}>Only this story</button>
+          <button class="chip" class:on={scope === 'all'} role="radio" aria-checked={scope === 'all'} onclick={() => (scope = 'all')}>All stories and adventures</button>
+        </div>
+        <div class="row">
+          <Select label="Voice" value={voiceId} {options} onchange={choose} />
+          <Button size="sm" variant="soft" icon={$samplePlaying === voiceId ? 'stop' : 'play'} onclick={hear}>{$samplePlaying === voiceId ? 'Stop' : 'Hear'}</Button>
+        </div>
+        {#if failed}<p class="err" role="alert">The sample of {failed} could not be played.</p>{/if}
+        {#if own && scope === 'all'}<p class="fine">This story has its own voice. Choosing a voice for all stories gives every story this one again.</p>{/if}
+      </section>
 
-      <details class="live">
-        <summary>Voices made on this computer</summary>
-        <VoiceSetup />
-      </details>
+      <section>
+        <h3 class="mini">Speed</h3>
+        <Slider label="How fast it is read" value={$settings.recordingSpeed} min={SPEED_LOW} max={SPEED_HIGH} step={0.05} format={(v) => `${v.toFixed(2).replace(/0$/, '')}×`} onchange={setRecordingSpeed} />
+        <p class="fine">Faster or slower, the voice keeps its sound. You can also change it while a story is playing.</p>
+      </section>
 
-      {#if $modelReady}
-        <p class="lead">Pick a voice and a speed for each one. Your choices are saved for this story automatically.</p>
-        <ul class="cast">
-          {#each speakers as s (s.id)}
-            <li class="member" class:custom={s.custom}>
-              <div class="who">
-                <strong>{s.name}</strong>
-                <small>{s.isNarrator ? 'Reads everything that is not spoken' : s.gender === 'f' ? 'Character · female voices suit best' : 'Character · male voices suit best'}</small>
-              </div>
-              <div class="pick">
-                <Select label="Voice" value={s.voice} {options} onchange={(v) => saveVoice(target.storyId, s.id, { voice: v, speed: s.speed })} />
-                <Slider label="Speed" value={s.speed} min={SPEED_MIN} max={SPEED_MAX} step={0.05} format={(v) => `${v.toFixed(2).replace(/0$/, '')}×`} onchange={(v) => saveVoice(target.storyId, s.id, { voice: s.voice, speed: v })} />
-              </div>
-              <Button size="sm" variant="soft" icon="play" disabled={$listenState.status === 'loading' && heard === s.id} onclick={() => hear(s.id, s.name, s.voice, s.speed, s.isNarrator)}>
-                {$listenState.status === 'loading' && heard === s.id ? 'Getting ready…' : $listenState.status === 'playing' && heard === s.id ? 'Speaking…' : 'Hear'}
-              </Button>
-            </li>
-          {/each}
-        </ul>
-        {#if $listenState.status === 'error'}<p class="err" role="alert">{$listenState.message}</p>{/if}
-        <footer>
-          <p class="fine"><Icon name="check" size={14} /> {voiceInfo(speakers[0]?.voice ?? '')?.name ?? 'Elodie'} is the narrator. Change it for every story in Settings > Voices.</p>
-          {#if anyCustom}<Button size="sm" variant="ghost" icon="undo" onclick={() => resetVoices(target.storyId)}>Back to the suggested voices</Button>{/if}
-        </footer>
-      {/if}
+      <StoryRecording storyId={target.storyId} voiceId={voiceId} />
+
+      <footer>
+        <p class="fine"><Icon name="check" size={14} /> {voiceInfo(voiceId)?.name ?? 'Elodie'} reads this story.</p>
+        {#if own}<Button size="sm" variant="ghost" icon="undo" onclick={() => (resetNarrator(target.storyId), (scope = 'all'))}>Use the voice for all stories</Button>{/if}
+      </footer>
     </div>
   </div>
 {/if}
 
 <style>
-  .live summary {
-    cursor: pointer;
-    font-weight: 800;
-    color: var(--ink-soft);
-    padding: 6px 4px;
-  }
-  .live[open] summary {
-    margin-bottom: 8px;
-  }
   .scrim {
     position: fixed;
     inset: 0;
@@ -152,7 +147,6 @@
   .x:hover {
     background: var(--lilac);
   }
-  .lead,
   .fine {
     color: var(--ink-soft);
     font-weight: 700;
@@ -163,43 +157,37 @@
     gap: 6px;
     font-size: 0.84rem;
   }
-  .cast {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  section {
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
-  .member {
-    display: grid;
-    grid-template-columns: 150px 1fr auto;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 14px;
-    border-radius: 20px;
-    background: rgb(var(--w) / 0.7);
+  .mini {
+    font-size: 0.95rem;
   }
-  .member.custom {
-    box-shadow: inset 0 0 0 2px var(--lilac);
-  }
-  .who {
+  .scope {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px;
   }
-  .who small {
+  .chip {
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.86rem;
     color: var(--ink-soft);
-    font-weight: 700;
-    font-size: 0.76rem;
-    line-height: 1.3;
+    background: var(--panel-strong);
+    box-shadow: var(--shadow-s);
   }
-  .pick {
+  .chip.on {
+    color: var(--nav-ink);
+    background: linear-gradient(135deg, var(--nav-a), var(--nav-b));
+  }
+  .row {
     display: grid;
-    grid-template-columns: 1.3fr 1fr;
-    gap: 14px;
+    grid-template-columns: 1fr auto;
     align-items: end;
+    gap: 12px;
   }
   footer {
     display: flex;
@@ -211,13 +199,5 @@
   .err {
     color: var(--c-rose);
     font-weight: 800;
-  }
-  @media (max-width: 760px) {
-    .member {
-      grid-template-columns: 1fr;
-    }
-    .pick {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

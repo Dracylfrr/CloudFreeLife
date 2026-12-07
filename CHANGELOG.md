@@ -2,6 +2,21 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and the project uses [Semantic Versioning](https://semver.org).
 
+## [2.7.0]
+
+### Added
+- **Pause, keep going and stop on every download.** The app update, new content, and story recordings (one story or a whole voice) all show how far they are with **Pause** and **Stop**. A paused download picks up where it stopped instead of starting over, and every file is still checked before it is used.
+- **Story recordings download when you press Listen.** If a story's recording is not on this computer yet, Listen gets just that story (with Pause and Stop) and then plays it. After that it starts at once, even offline.
+- **Customize** on every story and adventure: choose the voice for only this story or for all stories and adventures, hear it, and set the speed.
+- **Speeds from 0.5× to 2×**, in Customize, in Settings > Voices and on the speed button while a story plays. The voice keeps its sound at every speed.
+
+### Changed
+- **Stories and adventures are read only from recordings.** The voices that were made on this computer (on the processor or the graphics chip) are gone, so the app is about 55 MB smaller, starts reading at once and uses almost no power. A story that has no recording in the chosen voice says so. Characters keep the voices they were recorded with.
+- Settings > Storage offers to remove the **old voices** that earlier versions downloaded (up to about 400 MB), since they are no longer used.
+
+### Removed
+- **App icon** in Settings > Display. Windows did not show the chosen icon on the taskbar, so the choice is gone and the app always uses its original icon.
+
 ## [2.6.0]
 
 ### Added

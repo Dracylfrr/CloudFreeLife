@@ -1,15 +1,21 @@
 # Spoken stories (voices)
 
-Stories and adventures can be read aloud. The voices run **on the person's own computer**: nothing is sent anywhere, and once the voice files are downloaded the stories can be read aloud with no internet.
+Stories and adventures are read aloud from **ready-made recordings** (see [VOICEPACKS.md](VOICEPACKS.md)). Since 2.7.0 the app no longer makes speech on the person's computer: the speech engine, the speech model download and the graphics-chip path were taken out, which made the app about 55 MB smaller and means a story starts at once and uses almost no power.
 
 ## How it works for a reader
 
-- On a story or adventure, **Listen** reads the current chapter (or passage) aloud, a line at a time, and highlights the paragraph being read. Adventures read the choices after the passage. **Pause**, **Keep listening** and **Stop** are beside it.
-- The first time, **Listen** opens **Voices**, which offers a download of the voice files (about 93 MB). Downloading is a choice; the installer does not contain them. Settings > Voices can also download or remove them.
-- **Voices** (on every story) lists the narrator and each speaking character. Each has its own voice and its own speed (0.6× to 1.4×), with a **Hear** button. Choices are saved automatically for that character of that story. "Back to the suggested voices" undoes them.
-- Settings > Voices sets the narrator for every story. A story's own narrator choice wins over it.
+- On a story or adventure, **Listen** plays the recording of the current chapter (or passage) and highlights the paragraph being read. Adventures read the choices after the passage. **Pause**, **Keep listening**, **Stop**, back and forward 15 seconds and the speed (0.5× to 2×, the voice keeps its sound) are beside it.
+- The first time a story is heard in a voice, **Listen** downloads that story's recording (about 0.3 to 3 MB) with **Pause**, **Keep going** and **Stop**, then plays it. After that it is instant and works offline.
+- **Customize** (on every story) chooses the voice that reads it, for **only this story** or for **all stories and adventures**, plus the speed, and shows whether this story's recording is on the computer.
+- Settings > Voices has a **Hear** sample of each of the nine voices, the voice for every story, the speed, and **Download all** for a voice.
+- A story with no recording in the chosen voice says so instead of playing; it needs recordings made for it first.
+- Characters keep the voices they were recorded with. Choosing a voice for each character was part of the on-computer speech and went with it.
 
-## Fast voices and standard voices
+## The speech model (for making recordings)
+
+The rest of this page is about the model the author uses to make the recordings (`scripts/voices/render.html`, run on the dev server). None of it is in the app any more.
+
+### Fast voices and standard voices
 
 There are two speech models and a computer needs only one:
 
@@ -20,7 +26,7 @@ There are two speech models and a computer needs only one:
 
 Fast voices need WebGPU (a recent Windows with a graphics chip and driver that support Direct3D 12). Many older computers do not have it, and then the standard voices are used. A half-precision model was tried too: it is fast, but one line in eleven came out as noise, so it is not used. If the graphics chip fails at any point the app falls back to the standard voices. The first sentence on the graphics chip takes a few seconds while the chip prepares, so pointing at Listen starts that early.
 
-## How fast it is on the processor (an honest note)
+### How fast it is on the processor (an honest note)
 
 The speech is made on the person's own computer, by a model of 82 million numbers, and that takes about as long as the speech lasts. On the 16-core laptop it was built on, a sentence takes roughly 1 to 2.5 times as long to make as to say, and neither more threads nor more engines made it faster (the limit is the processor's vector units, not the number of cores). So the app starts after a short wait, reads ahead as far as it can, and when the next line is not ready it says **Catching up…** and carries on as soon as it is. A faster processor reads more smoothly. The app runs two engines side by side on computers with four or more cores.
 

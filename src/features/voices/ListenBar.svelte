@@ -1,29 +1,30 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy } from 'svelte';
   import Icon from '../../ui/Icon.svelte';
+  import DownloadControls from '../../ui/DownloadControls.svelte';
   import { settings } from '../../core/settings';
-  import type { CastMember } from './casts';
-  import { SKIP_SECONDS, listen, listenRecorded, listenState, nextRecordingSpeed, pauseListening, recordingActive, resumeListening, setRecordingSpeed, skipRecording, stopListening } from './player';
-  import { modelReady, openVoices, refreshModel, speakersFor } from './state';
+  import { DownloadControl } from '../updates/control';
   import { voiceInfo } from './casts';
-  import { loadPack } from './packs';
+  import { SKIP_SECONDS, listenFailed, listenRecorded, listenState, nextRecordingSpeed, pauseListening, recordingActive, resumeListening, setRecordingSpeed, skipRecording, stopListening } from './player';
+  import { narratorFor, openVoices } from './state';
+  import { downloadPacks, getManifest, isLocked, loadPack, readyForLocked } from './packs';
   import type { Pack } from './packfile';
 
-  // The small "Listen" strip above a story's text: read aloud, pause, and choose the voices.
-  let { storyId, title, cast, paragraphs, extras = [], from = 0, unit = '' }: { storyId: string; title: string; cast: CastMember[] | undefined; paragraphs: readonly string[]; extras?: readonly string[]; from?: number; unit?: string } = $props();
+  // The "Listen" strip above a story's text: play the recording of this passage, pause, skip, change the speed and
+  // choose the voice. If the recording is not on this computer yet, pressing Listen downloads just this story's
+  // recording (it can be paused or stopped) and then plays it; after that it starts at once, even offline.
+  let { storyId, title, paragraphs, from = 0, unit = '' }: { storyId: string; title: string; paragraphs: readonly string[]; from?: number; unit?: string } = $props();
 
-  // A ready-made recording of this story in the narrator's voice, if one has been downloaded. It is used when
-  // nobody has changed the voice of a character, because the recording was made with the suggested voices.
+  const voice = $derived(voiceInfo((void $settings.voiceCasts, void $settings.voiceNarrator, narratorFor(storyId))));
+
+  // the recording of this story in the narrator's voice, if it is already on this computer
   let recording = $state<Pack | null>(null);
   $effect(() => {
-    void $settings.voiceCasts; // choices change which recording fits
-    void $settings.voiceNarrator;
-    const sp = speakersFor(storyId, cast);
-    const voice = voiceInfo(sp[0].voice);
-    const plain = sp.slice(1).every((x) => !x.custom);
+    const v = voice;
+    const id = storyId;
     let live = true;
     recording = null;
-    if (voice && plain) void loadPack(voice, storyId).then((p) => live && (recording = p));
+    if (v) void loadPack(v, id).then((p) => live && (recording = p));
     return () => (live = false);
   });
   const recorded = $derived(recording && unit ? recording.header.units[unit] : undefined);
@@ -33,8 +34,16 @@
   const paused = $derived($listenState.status === 'paused');
   const active = $derived(busy || playing || paused);
 
-  onMount(() => void refreshModel());
-  onDestroy(() => stopListening());
+  // downloading this story's recording
+  let getting = $state<{ done: number; total: number; paused: boolean } | null>(null);
+  let control: DownloadControl | null = null;
+  let token = 0;
+
+  onDestroy(() => {
+    token++;
+    control?.stop();
+    stopListening();
+  });
 
   // a new passage means the old reading is over
   let lastKey = '';
@@ -52,46 +61,83 @@
     el?.scrollIntoView({ block: 'center', behavior: $settings.reducedMotion ? 'auto' : 'smooth' });
   });
 
-  function start() {
-    if (recorded && recording) {
-      const bytes = recording.audio(unit);
-      if (bytes) {
-        void listenRecorded(bytes, recorded.l, from);
-        return;
-      }
-    }
-    if (!$modelReady) {
-      openVoices({ storyId, title, cast });
+  function play(pack: Pack): boolean {
+    const part = unit ? pack.header.units[unit] : undefined;
+    const bytes = part ? pack.audio(unit) : null;
+    if (!part || !bytes) return false;
+    void listenRecorded(bytes, part.l, from);
+    return true;
+  }
+
+  async function start() {
+    if (!voice) return;
+    if (recording && play(recording)) return;
+    const mine = ++token;
+    listenState.set({ status: 'loading', para: -1, index: 0, total: 0, message: 'Looking for the recording…' });
+    await readyForLocked();
+    const m = await getManifest(voice);
+    if (mine !== token) return;
+    if (!m.ok) {
+      listenFailed(m.reason === 'offline' ? 'Connect to the internet once to get this recording. After that it plays offline.' : `There are no recordings in ${voice.name}'s voice yet.`);
       return;
     }
-    void listen(paragraphs, speakersFor(storyId, cast), { from, extras });
+    const entry = m.manifest.stories[storyId];
+    if (!entry || isLocked(entry)) {
+      listenFailed(isLocked(entry) ? 'This story needs its license before it can be read aloud.' : `This story has no recording in ${voice.name}'s voice yet.`);
+      return;
+    }
+    control = new DownloadControl();
+    const c = control;
+    const off = c.onChange((s) => (getting = getting ? { ...getting, paused: s === 'paused' } : getting));
+    getting = { done: 0, total: entry.size, paused: false };
+    const r = await downloadPacks(voice, m.manifest, [storyId], (d, t) => (getting = { done: d, total: t || entry.size, paused: c.state === 'paused' }), undefined, c);
+    off();
+    getting = null;
+    control = null;
+    if (mine !== token) return;
+    if (!r.ok) {
+      if (r.stopped) stopListening();
+      else listenFailed(r.message);
+      return;
+    }
+    const pack = await loadPack(voice, storyId);
+    if (mine !== token) return;
+    recording = pack;
+    if (!pack || !play(pack)) listenFailed('This part of the story has no recording yet.');
   }
-  const voices = () => openVoices({ storyId, title, cast });
 
-  // Skip and speed are only for a ready-made recording: live voices are made line by line and cannot jump.
+  function stop() {
+    token++;
+    control?.stop();
+    stopListening();
+  }
+  const customize = () => openVoices({ storyId, title });
+
+  // Skip and speed work on the recording being played.
   const controls = $derived($recordingActive && (playing || paused));
   const speedText = (v: number) => `${v}×`;
 </script>
 
 <div class="bar" role="group" aria-label="Read aloud">
-  {#if !active}
-    <button class="main" onclick={start}><Icon name="volume" size={17} /> {$modelReady || recorded ? 'Listen' : 'Listen · get voices'}</button>
+  {#if getting}
+    <DownloadControls done={getting.done} total={getting.total} paused={getting.paused} label="Getting the recording" onpause={() => control?.pause()} onresume={() => control?.resume()} onstop={stop} />
+  {:else if !active}
+    <button class="main" onclick={start}><Icon name="volume" size={17} /> Listen</button>
   {:else if busy}
-    <button class="main" disabled><Icon name="volume" size={17} /> {$listenState.index > 0 ? 'Catching up…' : 'Getting ready…'}</button>
-    <button class="side" onclick={stopListening} aria-label="Stop"><Icon name="stop" size={16} /></button>
+    <button class="main" disabled><Icon name="volume" size={17} /> {$listenState.message || 'Getting ready…'}</button>
+    <button class="side" onclick={stop} aria-label="Stop"><Icon name="stop" size={16} /></button>
   {:else}
     <button class="main" onclick={paused ? resumeListening : pauseListening}>
       <Icon name={paused ? 'play' : 'pause'} size={17} /> {paused ? 'Keep listening' : 'Pause'}
     </button>
-    <button class="side" onclick={stopListening} aria-label="Stop"><Icon name="stop" size={16} /></button>
+    <button class="side" onclick={stop} aria-label="Stop"><Icon name="stop" size={16} /></button>
   {/if}
   {#if controls}
     <button class="side skip" onclick={() => skipRecording(-SKIP_SECONDS)} aria-label="Back {SKIP_SECONDS} seconds"><Icon name="undo" size={16} /> {SKIP_SECONDS}</button>
     <button class="side skip" onclick={() => skipRecording(SKIP_SECONDS)} aria-label="Forward {SKIP_SECONDS} seconds">{SKIP_SECONDS} <Icon name="redo" size={16} /></button>
     <button class="side speed" onclick={() => setRecordingSpeed(nextRecordingSpeed($settings.recordingSpeed))} aria-label="Speed {speedText($settings.recordingSpeed)}. Press to change." title="Change the speed">{speedText($settings.recordingSpeed)}</button>
   {/if}
-  <button class="side voices" onclick={voices}><Icon name="sliders" size={16} /> Voices</button>
-  {#if busy}<span class="hint">{$listenState.index > 0 ? 'The speech is made on this computer, so it pauses to catch up.' : 'Getting the first words ready. This takes a few seconds on this computer.'}</span>{/if}
+  {#if !getting}<button class="side voices" onclick={customize}><Icon name="sliders" size={16} /> Customize</button>{/if}
   {#if $listenState.status === 'error'}<span class="err" role="alert">{$listenState.message}</span>{/if}
 </div>
 
@@ -132,11 +178,6 @@
   }
   button:disabled {
     opacity: 0.7;
-  }
-  .hint {
-    color: var(--ink-soft);
-    font-weight: 700;
-    font-size: 0.8rem;
   }
   .err {
     color: var(--c-rose);

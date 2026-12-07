@@ -1,21 +1,26 @@
 # Recorded stories (voice packs)
 
-Spoken stories can be made two ways. **Recorded stories** are made once, on the author's computer, and downloaded by
-listeners: they start at once, use almost no power and work offline. The older way, voices made on the listener's own
-computer, stays as a fallback for stories that have no recording yet.
+Spoken stories are **recordings**, made once on the author's computer and downloaded by listeners: they start at once,
+use almost no power and work offline. Since 2.7.0 they are the only way stories are read aloud; the app no longer makes
+speech itself, so **every story needs recordings** before Listen can read it.
 
 ## What a listener sees
 
+- **Listen** plays the recording of the story in the chosen voice. If it is not on the computer yet, pressing Listen downloads
+  just that story's file (with Pause, Keep going and Stop) and then plays it.
+- **Customize** chooses the voice for only this story or for all stories and adventures, and the speed (0.5× to 2×).
 - **Settings > Voices** lists the nine voices. Each has a **Hear** button that plays a short sample which comes with the app
-  (no download), **Use this voice** and **Download all**.
-- A story's **Voices** window shows the recording of that story in the narrator's voice, with **Download** (one story, 1 to 3 MB).
-- **Listen** plays a downloaded recording when there is one and the character voices have not been changed; otherwise it
-  makes the voices on the computer as before.
+  (no download), **Use this voice** and **Download all** (which can be paused and stopped too).
+- Settings > Storage lists the recordings, and offers to remove the "old voices" (the speech model files earlier versions
+  downloaded), which the app no longer uses.
 
 ## Making recordings
 
-Needs the voice files that the app keeps in its data folder (open the app once and download the fast voices). The speech is
-made on the graphics chip, about 3 to 4 times faster than it lasts (an Intel Xe laptop chip; an NVIDIA chip is faster).
+Needs the speech model files. The pack server reads them from the app's data folder (`%APPDATA%\Project D.R.E.A.M\voices`,
+or pass another folder as its second argument). Versions before 2.7.0 downloaded them there; on a new computer, download the
+files of the `kokoro_voices_v1.1.0` release into that folder under the names in `scripts/voices-manifest.json`. Do not press
+"Remove" on **Old voices** in Settings > Storage on the computer that makes the recordings. The speech is made on the graphics
+chip, about 3 to 4 times faster than it lasts (an Intel Xe laptop chip; an NVIDIA chip is faster).
 
 ```powershell
 npm run dev                                          # in one window

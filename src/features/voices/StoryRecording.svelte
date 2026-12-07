@@ -3,12 +3,14 @@
   import Icon from '../../ui/Icon.svelte';
   import { toast } from '../../core/feedback';
   import { formatBytes } from '../../core/util';
+  import DownloadControls from '../../ui/DownloadControls.svelte';
+  import { DownloadControl } from '../updates/control';
   import { voiceInfo } from './casts';
   import { downloadPacks, fetchManifest, hasPack, isLocked, readyForLocked, removePacks, type PackManifest } from './packs';
   import { playSample, samplePlaying } from './samples';
 
   // The ready-made recording of one story, in the narrator's voice: hear the voice, download this story, or remove it.
-  let { storyId, voiceId, customCharacters }: { storyId: string; voiceId: string; customCharacters: boolean } = $props();
+  let { storyId, voiceId }: { storyId: string; voiceId: string } = $props();
 
   const voice = $derived(voiceInfo(voiceId));
   let manifest = $state<PackManifest | null>(null);
@@ -16,6 +18,8 @@
   let here = $state(false);
   let busy = $state(false);
   let done = $state(0);
+  let paused = $state(false);
+  let control: DownloadControl | null = null;
   let error = $state('');
 
   $effect(() => {
@@ -47,10 +51,16 @@
     busy = true;
     error = '';
     done = 0;
-    const r = await downloadPacks(voice, manifest, [storyId], (d) => (done = d));
+    paused = false;
+    const c = (control = new DownloadControl());
+    const off = c.onChange((s) => (paused = s === 'paused'));
+    const r = await downloadPacks(voice, manifest, [storyId], (d) => (done = d), undefined, c);
+    off();
+    control = null;
     busy = false;
     here = await hasPack(voice, storyId);
     if (r.ok) toast(`${voice.name} will read this story from the recording.`, 'success', 3500);
+    else if (r.stopped) toast('The download was stopped.', 'info', 2500);
     else error = r.message;
   }
   async function remove() {
@@ -68,7 +78,7 @@
     <div class="txt">
       <strong>Recorded story · {voice.name}</strong>
       <small>
-        {#if here}This story is on this computer. It starts at once and works offline.{customCharacters ? ' You changed some character voices, so those are made live instead.' : ''}
+        {#if here}This story is on this computer. It starts at once and works offline.
         {:else if look === 'loading'}Looking…
         {:else if look === 'ok' && entry && locked}This paid story has a recording. Add your license on the Updates page to use it.
         {:else if look === 'ok' && entry}A ready-made recording, {formatBytes(entry.size)}. It starts at once and works offline.
@@ -76,10 +86,11 @@
         {:else if look === 'missing'}Recorded stories are coming soon.
         {:else}Connect to the internet to see whether a recording is available.{/if}
       </small>
-      {#if busy && entry}<small>{formatBytes(done)} of {formatBytes(entry.size)}</small>{/if}
       {#if error}<small class="err" role="alert">{error}</small>{/if}
     </div>
-    {#if here}
+    {#if busy && entry}
+      <DownloadControls {done} total={entry.size} {paused} onpause={() => control?.pause()} onresume={() => control?.resume()} onstop={() => control?.stop()} />
+    {:else if here}
       <Button size="sm" variant="ghost" icon="trash" onclick={remove}>Remove</Button>
     {:else if look === 'ok' && entry && !locked}
       <Button size="sm" variant="primary" icon="download" disabled={busy} onclick={download}>{busy ? 'Downloading…' : 'Download'}</Button>

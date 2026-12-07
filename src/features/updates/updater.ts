@@ -13,6 +13,7 @@ import { toast } from '../../core/feedback';
 import { BRAND_NAME } from '../../core/brand';
 import { navigate, runLeaveGuards } from '../../core/router';
 import { sha256Hex } from './checksum';
+import { DownloadControl, DownloadStopped } from './control';
 import { httpGet, NetworkError } from './http';
 import { installPack, listInstalledPacks, packAssetMatches, parsePack, verifyDownloadedAsset } from './packs';
 import { licensedIds, loadLicense, openEncryptedPack } from '../premium/license';
@@ -47,9 +48,11 @@ export interface UpdateState {
   installers: Record<string, string>;
   /** Premium packs the current license does not open. */
   locked: LockedPack[];
+  /** Downloads that are under way, by update key: how far they are and whether they are paused. */
+  progress: Record<string, { done: number; total: number; paused: boolean }>;
 }
 
-export const updateState = writable<UpdateState>({ outcome: 'idle', available: [], lastChecked: 0, message: '', busy: [], hidden: [], installers: {}, locked: [] });
+export const updateState = writable<UpdateState>({ outcome: 'idle', available: [], lastChecked: 0, message: '', busy: [], hidden: [], installers: {}, locked: [], progress: {} });
 
 let checkedOnStartup = false;
 let inFlight: Promise<UpdateState> | null = null;
@@ -199,6 +202,34 @@ export { describeUpdate, updateKey };
 
 // ------------------------------------------------------------- installing
 
+const controls = new Map<string, DownloadControl>();
+
+/** Starts watching one download, so it can be paused, resumed or stopped (see the buttons on the update screen). */
+function beginDownload(key: string): { control: DownloadControl; onProgress: (done: number, total: number) => void } {
+  const control = new DownloadControl();
+  controls.set(key, control);
+  const put = (p: { done: number; total: number; paused: boolean }) => updateState.update((s) => ({ ...s, progress: { ...s.progress, [key]: p } }));
+  put({ done: 0, total: 0, paused: false });
+  control.onChange((st) => updateState.update((s) => (s.progress[key] ? { ...s, progress: { ...s.progress, [key]: { ...s.progress[key], paused: st === 'paused' } } } : s)));
+  return { control, onProgress: (done, total) => updateState.update((s) => (s.progress[key] ? { ...s, progress: { ...s.progress, [key]: { ...s.progress[key], done, total } } } : s)) };
+}
+
+function endDownload(key: string) {
+  controls.delete(key);
+  updateState.update((s) => {
+    if (!s.progress[key]) return s;
+    const { [key]: _gone, ...rest } = s.progress;
+    return { ...s, progress: rest };
+  });
+}
+
+export const pauseDownload = (key: string) => controls.get(key)?.pause();
+export const resumeDownload = (key: string) => controls.get(key)?.resume();
+export const stopDownload = (key: string) => controls.get(key)?.stop();
+
+const stoppedMessage = 'The download was stopped.';
+const downloadFailure = (err: unknown) => (err instanceof DownloadStopped ? stoppedMessage : plainMessage(err, 'Download failed.') || 'Download failed.');
+
 function setBusy(key: string, on: boolean) {
   updateState.update((s) => ({ ...s, busy: on ? [...s.busy, key] : s.busy.filter((k) => k !== key) }));
 }
@@ -211,9 +242,12 @@ export async function installContentUpdate(item: UpdateItem): Promise<{ ok: bool
     if (!isTrustedDownloadUrl(item.downloadUrl)) return { ok: false, message: 'The download address was not trusted.' };
     let res;
     try {
-      res = await httpGet(item.downloadUrl, { accept: 'application/octet-stream', maxBytes: item.asset.size + 1024, timeoutMs: 60000 });
+      const d = beginDownload(key);
+      res = await httpGet(item.downloadUrl, { accept: 'application/octet-stream', maxBytes: item.asset.size + 1024, timeoutMs: 60000, control: d.control, onProgress: d.onProgress });
     } catch (err) {
-      return { ok: false, message: plainMessage(err, 'Download failed.') || 'Download failed.' };
+      return { ok: false, message: downloadFailure(err) };
+    } finally {
+      endDownload(key);
     }
     if (res.status !== 200) return { ok: false, message: `Download failed (status ${res.status}).` };
     const verified = await verifyDownloadedAsset(item.asset, res.bytes, res.contentType);
@@ -281,9 +315,12 @@ export async function installAppQuietly(item: UpdateItem): Promise<{ ok: boolean
   try {
     let res;
     try {
-      res = await httpGet(item.downloadUrl, { accept: 'application/octet-stream', maxBytes: item.asset.size + 4096, timeoutMs: 180000 });
+      const d = beginDownload(key);
+      res = await httpGet(item.downloadUrl, { accept: 'application/octet-stream', maxBytes: item.asset.size + 4096, timeoutMs: 180000, control: d.control, onProgress: d.onProgress });
     } catch (err) {
-      return { ok: false, message: plainMessage(err, 'Download failed.') || 'Download failed.' };
+      return { ok: false, message: downloadFailure(err) };
+    } finally {
+      endDownload(key);
     }
     if (res.status !== 200) return { ok: false, message: `Download failed (status ${res.status}).` };
     const verified = await verifyDownloadedAsset(item.asset, res.bytes, res.contentType, ALLOWED_APP_TYPES);
@@ -348,9 +385,12 @@ export async function downloadAppInstaller(item: UpdateItem): Promise<Downloaded
   try {
     let res;
     try {
-      res = await httpGet(item.downloadUrl, { accept: 'application/octet-stream', maxBytes: item.asset.size + 4096, timeoutMs: 180000 });
+      const d = beginDownload(key);
+      res = await httpGet(item.downloadUrl, { accept: 'application/octet-stream', maxBytes: item.asset.size + 4096, timeoutMs: 180000, control: d.control, onProgress: d.onProgress });
     } catch (err) {
-      return { ok: false, message: plainMessage(err, 'Download failed.') || 'Download failed.' };
+      return { ok: false, message: downloadFailure(err) };
+    } finally {
+      endDownload(key);
     }
     if (res.status !== 200) return { ok: false, message: `Download failed (status ${res.status}).` };
     const verified = await verifyDownloadedAsset(item.asset, res.bytes, res.contentType, ALLOWED_APP_TYPES);

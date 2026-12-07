@@ -56,20 +56,22 @@ const start = async () => {
 };
 
 describe('recording controls: pure helpers', () => {
-  it('offers four calm speeds with the normal one in them, slowest first', () => {
-    expect([...RECORDING_SPEEDS]).toEqual([0.75, 1, 1.25, 1.5]);
+  it('offers speeds from half speed to double speed with the normal one in them, slowest first', () => {
+    expect([...RECORDING_SPEEDS]).toEqual([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
     expect(RECORDING_SPEEDS).toContain(DEFAULT_SETTINGS.recordingSpeed);
   });
   it('goes through the speeds one by one and then round again', () => {
+    expect(nextRecordingSpeed(0.5)).toBe(0.75);
     expect(nextRecordingSpeed(0.75)).toBe(1);
     expect(nextRecordingSpeed(1)).toBe(1.25);
-    expect(nextRecordingSpeed(1.25)).toBe(1.5);
-    expect(nextRecordingSpeed(1.5)).toBe(0.75);
+    expect(nextRecordingSpeed(1.5)).toBe(1.75);
+    expect(nextRecordingSpeed(1.75)).toBe(2);
+    expect(nextRecordingSpeed(2)).toBe(0.5);
   });
   it('treats a speed that is not on the list as "go to the next one up"', () => {
     expect(nextRecordingSpeed(1.1)).toBe(1.25);
-    expect(nextRecordingSpeed(0.5)).toBe(0.75);
-    expect(nextRecordingSpeed(2)).toBe(0.75);
+    expect(nextRecordingSpeed(0.6)).toBe(0.75);
+    expect(nextRecordingSpeed(1.9)).toBe(2);
   });
   it('never skips before the start or past the end', () => {
     expect(skipTarget(30, -SKIP_SECONDS, 40)).toBe(15);

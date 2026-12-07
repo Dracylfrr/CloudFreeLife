@@ -14,7 +14,7 @@
  * Files go to the little local server started by scripts/voices/pack-server.mjs.
  */
 import { phonemize } from 'phonemizer';
-import { Synth, SAMPLE_RATE, vocabFromTokenizer, type OrtLike } from '../../src/features/voices/synth';
+import { Synth, SAMPLE_RATE, vocabFromTokenizer, type OrtLike } from './synth';
 import { DEFAULT_NARRATOR_SPEED, VOICES, resolveSpeakers, toChunks, voiceInfo, type CastMember, type Chunk } from '../../src/features/voices/casts';
 import { buildPack } from '../../src/features/voices/packfile';
 import { writeOggOpus, type OpusPacket } from './ogg';

@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, beforeAll } from 'vitest';
-import { Synth, SAMPLE_RATE, VOICE_BYTES, toPhonemes, vocabFromTokenizer, type OrtLike } from '../src/features/voices/synth';
+import { Synth, SAMPLE_RATE, VOICE_BYTES, toPhonemes, vocabFromTokenizer, type OrtLike } from '../scripts/voices/synth';
 
 const dir = process.env.KOKORO_DEV_DIR ?? '';
 const have = !!dir && existsSync(join(dir, 'model_quantized.onnx'));

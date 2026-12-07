@@ -1,51 +1,43 @@
 import { writable } from 'svelte/store';
 import { getSettings, updateSettings } from '../../core/settings';
-import { resolveSpeakers, type CastMember, type SavedVoice, type Speaker } from './casts';
-import { modelStatus } from './model';
+import { NARRATOR_ID, isVoice, withoutNarrator } from './casts';
 
-/** Whether the voices can be used at all: the shared files and at least one speech model (null until looked at). */
-export const modelReady = writable<boolean | null>(null);
-/** Which of the two speech models are on this computer. */
-export const modelTiers = writable<{ standard: boolean; fast: boolean }>({ standard: false, fast: false });
-
-export async function refreshModel(): Promise<boolean> {
-  let ok = false;
-  try {
-    const s = await modelStatus();
-    ok = s.installed;
-    modelTiers.set({ standard: s.standard, fast: s.fast });
-  } catch {
-    ok = false;
-    modelTiers.set({ standard: false, fast: false });
-  }
-  modelReady.set(ok);
-  return ok;
-}
-
-/** The window for choosing voices for one story. Mounted once, in the app shell. */
+/** The window for choosing the voice (and speed) of one story. Mounted once, in the app shell. */
 export interface VoicesTarget {
   storyId: string;
   title: string;
-  cast: CastMember[] | undefined;
 }
 export const voicesPanel = writable<VoicesTarget | null>(null);
 export const openVoices = (t: VoicesTarget) => voicesPanel.set(t);
 export const closeVoices = () => voicesPanel.set(null);
 
-/** Everyone who speaks in a story, with the voice and speed they have right now. */
-export function speakersFor(storyId: string, cast: CastMember[] | undefined): Speaker[] {
+/** The voice that reads a story: the one chosen for that story, or else the one chosen for every story. */
+export function narratorFor(storyId: string): string {
   const s = getSettings();
-  return resolveSpeakers(cast, s.voiceCasts[storyId], { voice: s.voiceNarrator, speed: s.voiceNarratorSpeed });
+  const own = s.voiceCasts[storyId]?.[NARRATOR_ID]?.voice;
+  return isVoice(own) ? own : s.voiceNarrator;
 }
 
-/** Remembers a choice for one character of one story. Saved at once; nothing to press. */
-export function saveVoice(storyId: string, speakerId: string, v: SavedVoice) {
+/** True when this story has a voice of its own. */
+export const hasOwnNarrator = (storyId: string): boolean => isVoice(getSettings().voiceCasts[storyId]?.[NARRATOR_ID]?.voice);
+
+/** Chooses the voice for this one story (saved at once; nothing to press). */
+export function saveNarrator(storyId: string, voice: string) {
   const all = getSettings().voiceCasts;
-  updateSettings({ voiceCasts: { ...all, [storyId]: { ...(all[storyId] ?? {}), [speakerId]: v } } });
+  updateSettings({ voiceCasts: { ...all, [storyId]: { ...(all[storyId] ?? {}), [NARRATOR_ID]: { voice, speed: 1 } } } });
 }
 
-/** Forgets the choices made for one story, so the suggested voices come back. */
-export function resetVoices(storyId: string) {
-  const { [storyId]: _gone, ...rest } = getSettings().voiceCasts;
-  updateSettings({ voiceCasts: rest });
+/** Chooses the voice for every story and adventure, and forgets the ones chosen for single stories. */
+export function saveNarratorForAll(voice: string) {
+  updateSettings({ voiceNarrator: voice, voiceCasts: withoutNarrator(getSettings().voiceCasts) });
+}
+
+/** Forgets the voice chosen for one story, so the one for every story reads it again. */
+export function resetNarrator(storyId: string) {
+  const all = getSettings().voiceCasts;
+  const mine = all[storyId];
+  if (!mine) return;
+  const { [NARRATOR_ID]: _gone, ...rest } = mine;
+  const { [storyId]: _story, ...others } = all;
+  updateSettings({ voiceCasts: Object.keys(rest).length ? { ...others, [storyId]: rest } : others });
 }

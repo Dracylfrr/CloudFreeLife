@@ -13,7 +13,6 @@
   import Toggle from '../../ui/Toggle.svelte';
   import { keepsInside, modeInfo, modeList } from '../painting/paintMode';
   import ThemePicker from './ThemePicker.svelte';
-  import AppIconPicker from './AppIconPicker.svelte';
   import WallpaperPicker from './WallpaperPicker.svelte';
   import { MOODS, MUSIC_MOODS, type Mood } from '../../core/settings';
   import Slider from '../../ui/Slider.svelte';
@@ -21,15 +20,11 @@
   import Icon from '../../ui/Icon.svelte';
   import Select from '../../ui/Select.svelte';
   import RecordedVoices from '../voices/RecordedVoices.svelte';
-  import VoiceSetup from '../voices/VoiceSetup.svelte';
-  import { SAMPLE_LINE, SPEED_MAX, SPEED_MIN, VOICES, withoutNarrator } from '../voices/casts';
-  import { listenState, previewVoice } from '../voices/player';
+  import { VOICES } from '../voices/casts';
+  import { SPEED_HIGH, SPEED_LOW, setRecordingSpeed } from '../voices/player';
+  import { saveNarratorForAll } from '../voices/state';
   import { measureFootprint, programSize, type Footprint, type Part } from './footprint';
-  import { downloadModel, removeModel, tierBytes } from '../voices/model';
-  import { refreshModel } from '../voices/state';
-  import { stopEngine } from '../voices/engine';
   import { navigate } from '../../core/router';
-  import { modelReady } from '../voices/state';
 
   let { tab: initial = 'general' }: { tab?: string } = $props();
   const TABS = [
@@ -52,7 +47,6 @@
   let usageContent = $state(0);
   let backend = $state('');
   let footprint = $state<Footprint | null>(null);
-  let working = $state('');
   async function refreshFootprint() {
     footprint = await measureFootprint(await programSize());
   }
@@ -62,25 +56,14 @@
     else if (p.remedy === 'update-leftovers') {
       await (await getStorage()).remove('update');
       await refreshFootprint();
-    } else if (p.remedy === 'voices-standard' || p.remedy === 'voices-fast') {
-      const tier = p.remedy === 'voices-fast' ? 'fast' : 'standard';
-      if (p.bytes > 0) {
-        const ok = await confirmDialog({ title: `Remove the ${p.label.toLowerCase()}?`, message: 'This frees the space. Your choices for each character are kept, and you can download them again any time from here or from Voices.', confirmLabel: 'Remove', danger: true });
-        if (!ok) return;
-        stopEngine();
-        await removeModel(tier);
-      } else {
-        working = `Downloading the ${p.label.toLowerCase()}…`;
-        const r = await downloadModel(tier);
-        working = '';
-        stopEngine();
-        if (!r.ok) toast(r.message, 'error', 6000);
-      }
-      await refreshModel();
+    } else if (p.remedy === 'old-voices') {
+      const ok = await confirmDialog({ title: 'Remove the old voices?', message: 'These are the voices that used to be made on this computer. Stories now play ready-made recordings, so they are no longer used. This frees the space.', confirmLabel: 'Remove', danger: true });
+      if (!ok) return;
+      await (await getStorage()).remove('voices');
       await refreshFootprint();
     }
   }
-  const actionText = (p: Part) => (p.remedy === 'gallery' ? 'Open Gallery' : p.remedy === 'content' ? 'Manage' : p.remedy === 'update-leftovers' ? 'Clear' : p.bytes > 0 ? 'Remove' : 'Download again');
+  const actionText = (p: Part) => (p.remedy === 'gallery' ? 'Open Gallery' : p.remedy === 'content' ? 'Manage' : p.remedy === 'update-leftovers' ? 'Clear' : 'Remove');
 
   onMount(async () => {
     const st = await getStorage();
@@ -147,9 +130,6 @@
         <ThemePicker />
         <p class="note quiet"><Icon name="shield" size={16} /> Themes only change the app's colors. Your paintings are never affected.</p>
         <WallpaperPicker />
-        <h3 class="sub">App icon</h3>
-        <AppIconPicker />
-        <p class="note quiet"><Icon name="shield" size={16} /> Changes the little logo in the corner and the icon in the window and taskbar. The shortcut and the installed file keep the original icon.</p>
         <h3 class="sub">Mood</h3>
         <div class="moods" role="radiogroup" aria-label="Mood">
           {#each MOODS as m}
@@ -196,24 +176,12 @@
         <Toggle label="Higher contrast" description="Darker text and stronger outlines." checked={$settings.highContrast} onchange={(v) => updateSettings({ highContrast: v })} />
       {:else if tab === 'voices'}
         <h2>Voices</h2>
-        <p class="note">Stories can be read aloud, with a different voice for each character. Choose the voices here once; each story remembers what you pick for its characters.</p>
+        <p class="note">Stories and adventures are read aloud from ready-made recordings. Choose the voice here once, for every story. In a story, Customize changes the voice for just that story.</p>
         <RecordedVoices />
-        <h3 class="mini">Voices made on this computer</h3>
-        <p class="note small">If a story has no recording yet, its voices can be made on this computer instead. This needs a download and takes more power.</p>
-        <VoiceSetup />
-        {#if $modelReady}
-          <h3 class="mini">Narrator</h3>
-          <Select label="Voice for everything that is not spoken" value={$settings.voiceNarrator} options={VOICES.map((v) => ({ value: v.id, label: `${v.name} · ${v.accent} · ${v.feel}` }))} onchange={(v) => updateSettings({ voiceNarrator: v, voiceCasts: withoutNarrator($settings.voiceCasts) })} />
-          <Slider label="Narrator speed" value={$settings.voiceNarratorSpeed} min={SPEED_MIN} max={SPEED_MAX} step={0.05} format={(v) => `${v.toFixed(2).replace(/0$/, '')}×`} onchange={(v) => updateSettings({ voiceNarratorSpeed: v, voiceCasts: withoutNarrator($settings.voiceCasts) })} />
-          <div class="hear">
-            <Button variant="soft" icon="play" disabled={$listenState.status === 'loading' || $listenState.status === 'playing'} onclick={() => previewVoice(SAMPLE_LINE, $settings.voiceNarrator, $settings.voiceNarratorSpeed)}>
-              {$listenState.status === 'loading' ? 'Getting ready…' : $listenState.status === 'playing' ? 'Speaking…' : 'Hear the narrator'}
-            </Button>
-            {#if $listenState.status === 'loading'}<span class="muted">The first time takes a few seconds on this computer.</span>{/if}
-            {#if $listenState.status === 'error'}<p class="note" role="alert">{$listenState.message}</p>{/if}
-          </div>
-        {/if}
-        <p class="note small">Voices: Kokoro-82M (Apache-2.0). Speech engine: ONNX Runtime (MIT) and eSpeak NG (GPL-3.0) through the phonemizer package. Everything runs on this computer. Full notices are in docs/VOICES.md.</p>
+        <h3 class="mini">Reading voice and speed</h3>
+        <Select label="Voice for every story and adventure" value={$settings.voiceNarrator} options={VOICES.map((v) => ({ value: v.id, label: `${v.name} · ${v.accent} · ${v.feel}` }))} onchange={saveNarratorForAll} />
+        <Slider label="Speed" value={$settings.recordingSpeed} min={SPEED_LOW} max={SPEED_HIGH} step={0.05} format={(v) => `${v.toFixed(2).replace(/0$/, '')}×`} onchange={setRecordingSpeed} />
+        <p class="note small">The voices were made with Kokoro-82M (Apache-2.0). The recordings are made once and played here, so nothing is made on this computer.</p>
       {:else if tab === 'storage'}
         <h2>Storage</h2>
         <div class="total">
@@ -227,7 +195,6 @@
             {/if}
           </div>
         </div>
-        {#if working}<p class="note" role="status">{working}</p>{/if}
         {#if footprint}
           <ul class="parts">
             {#each footprint.parts as p (p.id)}
@@ -236,8 +203,8 @@
                   <strong>{p.label}</strong>
                   <small>{p.note}</small>
                 </div>
-                <b class="sz">{p.bytes > 0 ? formatBytes(p.bytes) : p.remedy.startsWith('voices') ? `not downloaded (${formatBytes(tierBytes(p.remedy === 'voices-fast' ? 'fast' : 'standard'))})` : '—'}</b>
-                {#if p.remedy !== 'none'}<Button size="sm" variant="ghost" disabled={!!working} onclick={() => fix(p)}>{actionText(p)}</Button>{/if}
+                <b class="sz">{p.bytes > 0 ? formatBytes(p.bytes) : '—'}</b>
+                {#if p.remedy !== 'none'}<Button size="sm" variant="ghost" onclick={() => fix(p)}>{actionText(p)}</Button>{/if}
               </li>
             {/each}
           </ul>
@@ -363,13 +330,6 @@
   .sz {
     white-space: nowrap;
     font-size: 0.9rem;
-  }
-  .hear {
-    margin-top: 10px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
   }
   .note.small {
     font-size: 0.8rem;
