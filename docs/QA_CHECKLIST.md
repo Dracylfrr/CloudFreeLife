@@ -38,6 +38,11 @@ Run through this on the **built** app (`npm run tauri build`, then the installed
 - [ ] Splash Wall: all 15 levels open; aim, click-throw, hold-to-charge throw; splat stays in the region; goals count correctly; color match hints; Wash and Save PNG.
 - [ ] Pause with P; minimize the window and confirm CPU drops to ~0.
 
+## 2.8.0 checks (darker themes, theme follows the wallpaper)
+- [ ] Settings > Display: Midnight, Forest Night, Ember Hearth and Deep Sea show after Moonlight; each one changes the whole app and the text stays easy to read, also with Higher Contrast on.
+- [ ] Pick a light theme (Peach Sunset), then a dark one (Forest Night), then Peach Sunset again. Choose a wallpaper with a night look: the app switches to Forest Night and says so. Choose a day look: back to Peach Sunset. Undo in the message puts the theme back.
+- [ ] Turn off "Match the theme to the look": changing looks leaves the theme alone. Changing only Clouds or Softness never changes the theme.
+
 ## 2.7.1 checks (Listen offline)
 - [ ] Download a story's recording, turn the internet off, press Listen: it plays at once with no message about connecting.
 

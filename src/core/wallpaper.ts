@@ -12,7 +12,7 @@
  * same scene, so switching variants never rearranges the clouds.
  */
 import { Errs, HEX_RE, ID_RE, done, isObj, reqId, reqString, reqVersion, type Result } from './manifests';
-import { contrastRatio } from './themes';
+import { contrastRatio, luminance } from './themes';
 
 export const CLOUD_STYLES = ['puffy', 'wisps', 'banks'] as const;
 export type CloudStyle = (typeof CLOUD_STYLES)[number];
@@ -240,6 +240,16 @@ export function washFloor(colors: readonly string[], page: string, ink: string, 
     if (w >= WASH_MAX) return WASH_MAX;
     if (colors.every((c) => contrastRatio(ink, mixHex(c, page, w)) >= need)) return w;
   }
+}
+
+/** How bright a look's sky is on average (0 black to 1 white). Dark looks sit far below 0.45 and light ones far above. */
+export function skyBrightness(v: WallpaperVariant): number {
+  return (luminance(v.sky[0]) + luminance(v.sky[1]) + luminance(v.sky[2])) / 3;
+}
+
+/** A night or dusk look, which suits a dark theme. */
+export function lookIsDark(v: WallpaperVariant): boolean {
+  return skyBrightness(v) < 0.45;
 }
 
 /** The wash a look really gets: what was chosen, but never less than the floor for the theme in use. */

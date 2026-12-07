@@ -6,6 +6,7 @@ import {
   __resetThemeForTests,
   applyTheme,
   contrastRatio,
+  luminance,
   highContrastVars,
   isThemeChoice,
   resolveTheme,
@@ -15,7 +16,7 @@ import {
 const hex = (v: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v : null);
 
 describe('themes', () => {
-  it('ships the eight requested presets with unique ids', () => {
+  it('ships the eight first presets and four darker ones, with unique ids', () => {
     expect(THEMES.map((t) => t.name)).toEqual([
       'Cloud Morning',
       'Lavender Dream',
@@ -23,10 +24,14 @@ describe('themes', () => {
       'Mint Breeze',
       'Blossom Rain',
       'Candle Glow',
+      'Ocean Mist',
       'Moonlight',
-      'Ocean Mist'
+      'Midnight',
+      'Forest Night',
+      'Ember Hearth',
+      'Deep Sea'
     ]);
-    expect(new Set(THEMES.map((t) => t.id)).size).toBe(8);
+    expect(new Set(THEMES.map((t) => t.id)).size).toBe(12);
   });
 
   it('defines the same variables in every theme (no theme is missing a token)', () => {
@@ -55,6 +60,17 @@ describe('themes', () => {
       const hexv = hex(m.vars[k])!;
       const n = parseInt(hexv.slice(1), 16);
       expect(Math.max(n >> 16, (n >> 8) & 255, n & 255)).toBeGreaterThan(0x30);
+    }
+  });
+
+  it('the four darker themes are dark, darker than Moonlight, and keep their own color under Higher Contrast', () => {
+    const moon = THEMES.find((t) => t.id === 'moonlight')!;
+    for (const id of ['midnight', 'forest_night', 'ember_hearth', 'deep_sea']) {
+      const t = THEMES.find((x) => x.id === id)!;
+      expect(t.dark, id).toBe(true);
+      expect(luminance(t.vars['--bg-a']), id).toBeLessThan(luminance(moon.vars['--bg-a']));
+      const n = parseInt(t.vars['--panel-solid'].slice(1), 16);
+      expect(highContrastVars(t)['--panel']).toBe(`rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, 0.97)`);
     }
   });
 
@@ -103,6 +119,15 @@ describe('theme persistence and migration', () => {
     expect(sanitizeSettings({ theme: 'Not A Theme!' }).theme).toBe(DEFAULT_SETTINGS.theme);
     expect(isThemeChoice('moonlight')).toBe(true);
     expect(isThemeChoice(42)).toBe(false);
+  });
+
+  it('remembers the last light and the last dark theme, and checks them when read back', () => {
+    expect(sanitizeSettings({}).lastLightTheme).toBe('cloud_morning');
+    expect(sanitizeSettings({}).lastDarkTheme).toBe('moonlight');
+    expect(sanitizeSettings({}).themeFollowsWallpaper).toBe(true);
+    expect(sanitizeSettings({ lastDarkTheme: 'deep_sea', lastLightTheme: 'mint_breeze' })).toMatchObject({ lastDarkTheme: 'deep_sea', lastLightTheme: 'mint_breeze' });
+    expect(sanitizeSettings({ lastDarkTheme: 'system', lastLightTheme: 'Bad Id!' })).toMatchObject({ lastDarkTheme: 'moonlight', lastLightTheme: 'cloud_morning' });
+    expect(sanitizeSettings({ themeFollowsWallpaper: false }).themeFollowsWallpaper).toBe(false);
   });
 
   it('drops the old Read Aloud settings from a 1.3 file without complaint', () => {

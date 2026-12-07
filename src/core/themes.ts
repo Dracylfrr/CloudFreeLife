@@ -12,7 +12,11 @@ export type ThemeId =
   | 'blossom_rain'
   | 'candle_glow'
   | 'moonlight'
-  | 'ocean_mist';
+  | 'ocean_mist'
+  | 'midnight'
+  | 'forest_night'
+  | 'ember_hearth'
+  | 'deep_sea';
 
 /** Stored in settings: a theme id, or 'system' to follow the operating system's light/dark choice. */
 export type ThemeChoice = string;
@@ -317,6 +321,33 @@ export const THEMES: Theme[] = [
     tags: { '--c-gold': '#6e5416' }
   }),
   make({
+    id: 'ocean_mist',
+    name: 'Ocean Mist',
+    blurb: 'Pale blue, seafoam and soft turquoise.',
+    bg: ['#dff1f7', '#e0f2f2', '#e7f0fa'],
+    amb: ['#cdeaf4', '#d2f0ee', '#dbe8f8', '#d9f2e6'],
+    panelSolid: '#fafeff',
+    panel: 'rgba(255, 255, 255, 0.74)',
+    ink: '#2f4d5c',
+    inkSoft: '#4f7183',
+    inkFaint: '#9ab8c6',
+    accent: '#58b2c4',
+    accentSoft: '#c8ebf1',
+    sky: '#c1e6f2',
+    skyDeep: '#6cc0d6',
+    g: ['#a3dcec', '#9fe0d0'],
+    gInk: '#1f4552',
+    nav: ['#cfeaf4', '#d0f0ea', '#24627a'],
+    brand: ['#4fb0d0', '#4ec2ae'],
+    hero: ['#4a9fcb', '#4fb8c0', '#7fd0b4'],
+    focus: '#2b95b2',
+    w: '255 255 255',
+    shadow: '80, 140, 165',
+    cloud: '#fbffff',
+    bubbles: ['#c1e6f2', '#c8f0e4', '#d6e6f8', '#bfeee8', '#e0f2dd'],
+    track: '#d6e8ee'
+  }),
+  make({
     id: 'moonlight',
     name: 'Moonlight',
     blurb: 'Soft blue-lavender for evenings.',
@@ -345,35 +376,140 @@ export const THEMES: Theme[] = [
     track: '#40447a'
   }),
   make({
-    id: 'ocean_mist',
-    name: 'Ocean Mist',
-    blurb: 'Pale blue, seafoam and soft turquoise.',
-    bg: ['#dff1f7', '#e0f2f2', '#e7f0fa'],
-    amb: ['#cdeaf4', '#d2f0ee', '#dbe8f8', '#d9f2e6'],
-    panelSolid: '#fafeff',
-    panel: 'rgba(255, 255, 255, 0.74)',
-    ink: '#2f4d5c',
-    inkSoft: '#4f7183',
-    inkFaint: '#9ab8c6',
-    accent: '#58b2c4',
-    accentSoft: '#c8ebf1',
-    sky: '#c1e6f2',
-    skyDeep: '#6cc0d6',
-    g: ['#a3dcec', '#9fe0d0'],
-    gInk: '#1f4552',
-    nav: ['#cfeaf4', '#d0f0ea', '#24627a'],
-    brand: ['#4fb0d0', '#4ec2ae'],
-    hero: ['#4a9fcb', '#4fb8c0', '#7fd0b4'],
-    focus: '#2b95b2',
-    w: '255 255 255',
-    shadow: '80, 140, 165',
-    cloud: '#fbffff',
-    bubbles: ['#c1e6f2', '#c8f0e4', '#d6e6f8', '#bfeee8', '#e0f2dd'],
-    track: '#d6e8ee'
+    id: 'midnight',
+    name: 'Midnight',
+    blurb: 'Deep navy, nearly black, for late nights.',
+    dark: true,
+    bg: ['#0f1222', '#141729', '#181a30'],
+    amb: ['#161c36', '#1b1a38', '#201a36', '#14223a'],
+    panelSolid: '#191c33',
+    panel: 'rgba(26, 29, 52, 0.82)',
+    ink: '#e8e7f6',
+    inkSoft: '#b2b0d0',
+    inkFaint: '#7a789c',
+    accent: '#9b90e6',
+    accentSoft: '#3a3768',
+    sky: '#2a3266',
+    skyDeep: '#6f82d6',
+    g: ['#3f4c9a', '#5a4ea6'],
+    gInk: '#ffffff',
+    nav: ['#232a55', '#2c2858', '#dcd8ff'],
+    brand: ['#8ea6f0', '#ad9cf0'],
+    hero: ['#8eaaf0', '#ad98ee', '#e79cc4'],
+    focus: '#b8acff',
+    w: '40 44 80',
+    shadow: '0, 0, 10',
+    cloud: '#5c6098',
+    bubbles: ['#4a5aa0', '#6a5aa8', '#3f7a98', '#94608f', '#8580bc'],
+    track: '#2a2e52',
+    tags: { '--panel-strong': 'rgba(30, 33, 60, 0.95)', '--line': 'rgba(170, 165, 240, 0.18)' }
+  }),
+  make({
+    id: 'forest_night',
+    name: 'Forest Night',
+    blurb: 'Deep pine green and soft moss.',
+    dark: true,
+    bg: ['#142420', '#172a25', '#1b2d2a'],
+    amb: ['#1a3029', '#1d2f2a', '#1a2e30', '#22322a'],
+    panelSolid: '#1c302a',
+    panel: 'rgba(30, 50, 44, 0.82)',
+    ink: '#e6f3ec',
+    inkSoft: '#aac9bb',
+    inkFaint: '#76988a',
+    accent: '#7fcfa8',
+    accentSoft: '#2f5547',
+    sky: '#2a4a44',
+    skyDeep: '#6cc0a4',
+    g: ['#2f6e58', '#3a6f78'],
+    gInk: '#ffffff',
+    nav: ['#244238', '#24403f', '#d8f3e6'],
+    brand: ['#7fd0a8', '#78c4cc'],
+    hero: ['#78c8a0', '#6fbcc4', '#c8d68a'],
+    focus: '#a6f0cc',
+    w: '44 74 64',
+    shadow: '4, 16, 12',
+    cloud: '#6f9a8c',
+    bubbles: ['#3f7a66', '#4f7a50', '#3f7480', '#6f8a50', '#5a9a88'],
+    track: '#2a443c',
+    tags: {
+      '--panel-strong': 'rgba(34, 56, 49, 0.95)',
+      '--line': 'rgba(170, 230, 200, 0.18)',
+      '--glow2': 'rgba(120, 210, 170, 0.14)',
+      '--scroll': 'rgba(160, 220, 190, 0.35)'
+    }
+  }),
+  make({
+    id: 'ember_hearth',
+    name: 'Ember Hearth',
+    blurb: 'Warm embers and soft amber, for cozy nights.',
+    dark: true,
+    bg: ['#231a17', '#2a1e1a', '#2e201d'],
+    amb: ['#33231c', '#30201f', '#35221f', '#2f2618'],
+    panelSolid: '#2e221d',
+    panel: 'rgba(50, 37, 31, 0.82)',
+    ink: '#f8ece2',
+    inkSoft: '#d6bfae',
+    inkFaint: '#9c8474',
+    accent: '#f0aa72',
+    accentSoft: '#5a3e2e',
+    sky: '#4e3628',
+    skyDeep: '#e89a68',
+    g: ['#8a4a2a', '#8a3f4c'],
+    gInk: '#ffffff',
+    nav: ['#43302a', '#432c30', '#ffe6d2'],
+    brand: ['#f2a468', '#e88a8a'],
+    hero: ['#f0a060', '#e8848a', '#f2c070'],
+    focus: '#ffc48f',
+    w: '78 56 46',
+    shadow: '14, 6, 2',
+    cloud: '#9a7a68',
+    bubbles: ['#8a5a3a', '#8a4a5a', '#8a7a3a', '#a0603a', '#7a5a6a'],
+    track: '#45332a',
+    tags: {
+      '--panel-strong': 'rgba(56, 41, 34, 0.95)',
+      '--line': 'rgba(250, 210, 180, 0.18)',
+      '--glow2': 'rgba(240, 160, 100, 0.14)',
+      '--scroll': 'rgba(240, 200, 170, 0.35)'
+    }
+  }),
+  make({
+    id: 'deep_sea',
+    name: 'Deep Sea',
+    blurb: 'Dark teal and soft sea glass.',
+    dark: true,
+    bg: ['#0f2129', '#12262f', '#152a33'],
+    amb: ['#13303a', '#142c36', '#18303c', '#122e30'],
+    panelSolid: '#16303a',
+    panel: 'rgba(24, 50, 60, 0.82)',
+    ink: '#e4f4f8',
+    inkSoft: '#a6c8d2',
+    inkFaint: '#6f95a2',
+    accent: '#6fcbdc',
+    accentSoft: '#264e5a',
+    sky: '#24485a',
+    skyDeep: '#5cbcd4',
+    g: ['#256a80', '#2a7068'],
+    gInk: '#ffffff',
+    nav: ['#1f4250', '#1f4446', '#d4f2fa'],
+    brand: ['#6cc8e0', '#6cd4c0'],
+    hero: ['#60b8e0', '#5cc8c0', '#8ad8b0'],
+    focus: '#9ae6f6',
+    w: '40 74 88',
+    shadow: '2, 12, 18',
+    cloud: '#5f8f9e',
+    bubbles: ['#2f6a82', '#2f7a70', '#3f5a8a', '#4a8a8a', '#5a9aaa'],
+    track: '#25424e',
+    tags: {
+      '--panel-strong': 'rgba(28, 56, 68, 0.95)',
+      '--line': 'rgba(170, 225, 240, 0.18)',
+      '--glow2': 'rgba(100, 200, 220, 0.14)',
+      '--scroll': 'rgba(160, 215, 230, 0.35)'
+    }
   })
 ];
 
 export const DEFAULT_THEME: ThemeId = 'cloud_morning';
+export const DEFAULT_DARK_THEME: ThemeId = 'moonlight';
 export const THEME_IDS: string[] = THEMES.map((t) => t.id);
 
 /** Themes installed from packs, after the built-in ones. */
@@ -399,14 +535,27 @@ export function isThemeChoice(v: unknown): v is ThemeChoice {
   return v === 'system' || (typeof v === 'string' && THEME_ID_SHAPE.test(v));
 }
 
+/** The theme with this id if it exists (built in or installed), else undefined. */
+export function findTheme(id: string): Theme | undefined {
+  return THEMES.find((t) => t.id === id) ?? get(installedThemes).find((t) => t.id === id);
+}
+
 export function themeById(id: string): Theme {
-  return THEMES.find((t) => t.id === id) ?? get(installedThemes).find((t) => t.id === id) ?? THEMES[0];
+  return findTheme(id) ?? THEMES[0];
 }
 
 /** Which theme "Follow System" resolves to. */
 export function resolveTheme(choice: ThemeChoice, systemDark: boolean): Theme {
   if (choice === 'system') return themeById(systemDark ? 'moonlight' : DEFAULT_THEME);
   return themeById(choice);
+}
+
+/** A dark theme's own panel color, nearly opaque, so Higher Contrast keeps the theme's hue. */
+function solidPanel(hex: string | undefined): string | null {
+  const m = hex ? /^#([0-9a-f]{6})$/i.exec(hex) : null;
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, 0.97)`;
 }
 
 /** Higher Contrast pushes text and outlines further from the surface, in every theme. */
@@ -417,7 +566,7 @@ export function highContrastVars(theme: Theme): Record<string, string> {
       '--ink-soft': '#e2dffa',
       '--ink-faint': '#c4c1e6',
       '--line': 'rgba(225, 220, 255, 0.5)',
-      '--panel': 'rgba(38, 41, 78, 0.97)',
+      '--panel': solidPanel(theme.vars['--panel-solid']) ?? 'rgba(38, 41, 78, 0.97)',
       '--focus': '#ffffff'
     };
   }

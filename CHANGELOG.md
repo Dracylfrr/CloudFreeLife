@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and the project uses [Semantic Versioning](https://semver.org).
 
+## [2.8.0]
+
+### Added
+- **Four darker themes**: Midnight (deep navy, nearly black), Forest Night (pine green), Ember Hearth (warm amber) and Deep Sea (dark teal). They sit with Moonlight in Settings > Display and pass the same readability checks as every theme.
+- **The theme follows the wallpaper.** Choosing a wallpaper or one of its looks brings back your last dark theme for a night sky, and your last light theme for a day sky. A short message says which theme it chose, with Undo. It can be turned off with "Match the theme to the look" under the wallpaper.
+
+### Changed
+- Higher Contrast keeps each dark theme's own color instead of turning every panel blue.
+
 ## [2.7.1]
 
 ### Fixed

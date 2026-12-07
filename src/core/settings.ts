@@ -1,7 +1,7 @@
 import { get, writable, type Readable } from 'svelte/store';
 import { getStorage } from './storage';
 import { clamp, debounce } from './util';
-import { DEFAULT_THEME, applyTheme, isThemeChoice, systemPrefersDark, type ThemeChoice } from './themes';
+import { DEFAULT_DARK_THEME, DEFAULT_THEME, applyTheme, findTheme, isThemeChoice, systemPrefersDark, type ThemeChoice } from './themes';
 import { DEFAULT_APP_ICON, isAppIcon, type AppIconId } from './appIcon';
 import { sanitizeAvatar, sanitizeLooks, type AvatarConfig, type SavedLook } from '../features/avatar/avatar';
 import { cleanFrame, isFrame } from '../features/avatar/frames';
@@ -34,6 +34,11 @@ export interface Settings {
   storyFontScale: number; // 0.9 - 1.7
   /** Visual theme (v1.3). 'system' follows the operating system light/dark setting. */
   theme: ThemeChoice;
+  /** The light and the dark theme used last, so a wallpaper look can bring back the right one. */
+  lastLightTheme: string;
+  lastDarkTheme: string;
+  /** Choosing a dark wallpaper look switches to the last dark theme, and a light look to the last light one. */
+  themeFollowsWallpaper: boolean;
   /** Which little cloud icon to show in the window, taskbar and the app's corner logo (v1.4). */
   appIcon: AppIconId;
   /** The player's avatar, or null until one has been chosen. */
@@ -99,6 +104,9 @@ export const DEFAULT_SETTINGS: Settings = {
   fps30: false,
   storyFontScale: 1.1,
   theme: DEFAULT_THEME,
+  lastLightTheme: DEFAULT_THEME,
+  lastDarkTheme: DEFAULT_DARK_THEME,
+  themeFollowsWallpaper: true,
   appIcon: DEFAULT_APP_ICON,
   avatar: null,
   avatarMode: 'drawn',
@@ -168,6 +176,9 @@ export function sanitizeSettings(raw: unknown): Settings {
     fps30: bool(r.fps30, d.fps30),
     storyFontScale: num(r.storyFontScale, d.storyFontScale, 0.9, 1.7),
     theme: isThemeChoice(r.theme) ? r.theme : d.theme,
+    lastLightTheme: isThemeChoice(r.lastLightTheme) && r.lastLightTheme !== 'system' ? r.lastLightTheme : d.lastLightTheme,
+    lastDarkTheme: isThemeChoice(r.lastDarkTheme) && r.lastDarkTheme !== 'system' ? r.lastDarkTheme : d.lastDarkTheme,
+    themeFollowsWallpaper: bool(r.themeFollowsWallpaper, d.themeFollowsWallpaper),
     appIcon: isAppIcon(r.appIcon) ? r.appIcon : d.appIcon,
     avatar: sanitizeAvatar(r.avatar),
     avatarMode: r.avatarMode === 'picture' ? 'picture' : 'drawn',
@@ -245,8 +256,16 @@ export async function saveSettingsNow(): Promise<void> {
 const saveSoon = debounce(() => void saveSettingsNow(), 400);
 
 export function updateSettings(patch: Partial<Settings>): void {
-  store.update((s) => sanitizeSettings({ ...s, ...patch }));
+  store.update((s) => sanitizeSettings({ ...s, ...rememberTone(patch) }));
   if (loaded) saveSoon();
+}
+
+/** Choosing a theme also remembers it as the last light or last dark one. */
+function rememberTone(patch: Partial<Settings>): Partial<Settings> {
+  if (typeof patch.theme !== 'string' || patch.theme === 'system') return patch;
+  const t = findTheme(patch.theme);
+  if (!t) return patch;
+  return t.dark ? { lastDarkTheme: t.id, ...patch } : { lastLightTheme: t.id, ...patch };
 }
 
 export function resetSettings(): void {

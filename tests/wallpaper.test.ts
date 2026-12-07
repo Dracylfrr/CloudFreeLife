@@ -13,7 +13,10 @@ import {
 import { contrastRatio, themeById } from '../src/core/themes';
 import { installPack, parsePack, validatePackContents } from '../src/features/updates/packs';
 import { __enableStoryProgressForTests, __resetStoryProgressForTests, recordEnding, saveStoryPlace } from '../src/features/stories/progress';
-import { activeWallpaper, changeLook, chooseWallpaper, wallpapers } from '../src/features/wallpaper/state';
+import { activeWallpaper, changeLook, chooseWallpaper, matchThemeToLook, wallpapers } from '../src/features/wallpaper/state';
+import { toasts } from '../src/core/feedback';
+import { lookIsDark, skyBrightness } from '../src/core/wallpaper';
+import { updateSettings } from '../src/core/settings';
 
 const good = (over: Record<string, unknown> = {}) => ({
   id: 'test_dusk',
@@ -307,6 +310,55 @@ describe('wallpaper: choosing and unlocking in the app', () => {
     await loadCatalog();
     expect(get(activeWallpaper)).toBeNull();
     expect(getSettings().wallpaper).toBe('open_one'); // remembered, in case the pack comes back
+  });
+
+  it('tells night looks from day looks by how bright the sky is', () => {
+    const w = get(wallpapers).find((e) => e.w.id === 'open_one')!.w;
+    expect(lookIsDark(w.variants[0])).toBe(true);
+    expect(lookIsDark(w.variants[1])).toBe(false);
+    expect(skyBrightness(w.variants[0])).toBeLessThan(0.45);
+  });
+  it('a night look brings back the last dark theme, and a day look the last light one', () => {
+    updateSettings({ theme: 'peach_sunset' });
+    updateSettings({ theme: 'forest_night' });
+    updateSettings({ theme: 'peach_sunset' });
+    expect(getSettings()).toMatchObject({ lastLightTheme: 'peach_sunset', lastDarkTheme: 'forest_night' });
+    chooseWallpaper('open_one'); // its first look is a night sky
+    expect(getSettings().theme).toBe('forest_night');
+    changeLook(get(activeWallpaper)!.w, { variant: 'two' });
+    expect(getSettings().theme).toBe('peach_sunset');
+    changeLook(get(activeWallpaper)!.w, { variant: 'one' });
+    expect(getSettings().theme).toBe('forest_night');
+  });
+  it('remembers a theme chosen before this existed when it moves away from it', () => {
+    // a settings file from 2.7 knows only the theme, not the last light or dark one
+    updateSettings({ theme: 'midnight', lastDarkTheme: 'moonlight' });
+    updateSettings({ lastDarkTheme: 'moonlight' });
+    chooseWallpaper('open_one');
+    changeLook(get(activeWallpaper)!.w, { variant: 'two' });
+    expect(getSettings().theme).toBe('cloud_morning');
+    changeLook(get(activeWallpaper)!.w, { variant: 'one' });
+    expect(getSettings().theme).toBe('midnight');
+  });
+  it('leaves the theme alone when it already suits the look, when the look only changes clouds, or when turned off', () => {
+    updateSettings({ theme: 'ember_hearth' });
+    chooseWallpaper('open_one');
+    expect(getSettings().theme).toBe('ember_hearth');
+    changeLook(get(activeWallpaper)!.w, { clouds: 3 });
+    expect(getSettings().theme).toBe('ember_hearth');
+    updateSettings({ themeFollowsWallpaper: false });
+    changeLook(get(activeWallpaper)!.w, { variant: 'two' });
+    expect(getSettings().theme).toBe('ember_hearth');
+    expect(matchThemeToLook(get(activeWallpaper)!.w)).toBeNull();
+  });
+  it('says what it switched to, with Undo', () => {
+    updateSettings({ theme: 'system' });
+    chooseWallpaper('open_one');
+    expect(getSettings().theme).toBe('moonlight');
+    const t = get(toasts).at(-1)!;
+    expect(t.text).toBe('Switched to Moonlight to suit this look');
+    t.action!.run();
+    expect(getSettings().theme).toBe('system');
   });
 });
 

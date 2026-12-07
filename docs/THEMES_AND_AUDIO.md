@@ -12,7 +12,7 @@ Your paintings are never affected by any of this. Artwork is drawn on its own pa
 
 ## Themes
 
-A theme is a set of CSS custom properties (colors, soft shadows, the drifting clouds and bubbles). Components only ever use these tokens, so a new theme needs no component changes. Cloud Morning is the default and looks exactly as it did before 1.3.
+A theme is a set of CSS custom properties (colors, soft shadows, the drifting clouds and bubbles). Components only ever use these tokens, so a new theme needs no component changes. Cloud Morning is the default and looks exactly as it did before 1.3. There are five dark themes: Moonlight, and since 2.8 the darker Midnight, Forest Night, Ember Hearth and Deep Sea. The app remembers the light theme and the dark theme used last, so a wallpaper look can bring the right one back (see WALLPAPERS.md).
 
 To add a theme, copy this template into the `THEMES` list in `src/core/themes.ts` (and add its id to the `ThemeId` type at the top):
 

@@ -8,8 +8,8 @@ import { catalog } from '../../core/content/registry';
 import { toast } from '../../core/feedback';
 import { navigate } from '../../core/router';
 import { getSettings, settings, updateSettings } from '../../core/settings';
-import { resolveTheme, systemPrefersDark } from '../../core/themes';
-import { WASH_MIN, resolveLook, wallpaperStatus, washFloor, type WallpaperLook, type WallpaperManifest, type WallpaperStatus, type WallpaperVariant } from '../../core/wallpaper';
+import { DEFAULT_DARK_THEME, DEFAULT_THEME, findTheme, resolveTheme, systemPrefersDark, themeById, type Theme } from '../../core/themes';
+import { WASH_MIN, lookIsDark, resolveLook, wallpaperStatus, washFloor, type WallpaperLook, type WallpaperManifest, type WallpaperStatus, type WallpaperVariant } from '../../core/wallpaper';
 import { storyProgress } from '../stories/progress';
 
 export interface WallpaperEntry {
@@ -50,6 +50,10 @@ export function chooseWallpaper(id: string): boolean {
     if (!e || !e.status.unlocked) return false;
   }
   updateSettings({ wallpaper: id });
+  if (id !== 'none') {
+    const e = get(wallpapers).find((x) => x.w.id === id);
+    if (e) matchThemeToLook(e.w);
+  }
   return true;
 }
 
@@ -58,6 +62,31 @@ export function changeLook(w: WallpaperManifest, patch: Partial<WallpaperLook>) 
   const s = getSettings();
   const now = resolveLook(w, s.wallpaperLooks[w.id]);
   updateSettings({ wallpaperLooks: { ...s.wallpaperLooks, [w.id]: resolveLook(w, { ...now, ...patch }) } });
+  if (patch.variant && getSettings().wallpaper === w.id) matchThemeToLook(w);
+}
+
+/**
+ * When a wallpaper or one of its looks is chosen, the theme follows it: a night look brings back the dark theme used
+ * last, and a day look the light one. Nothing changes when the theme already suits the look, or when the person turned
+ * this off. Returns the theme it switched to, or null.
+ */
+export function matchThemeToLook(w: WallpaperManifest): Theme | null {
+  const s = getSettings();
+  if (!s.themeFollowsWallpaper) return null;
+  const look = resolveLook(w, s.wallpaperLooks[w.id]);
+  const v = w.variants.find((x) => x.id === look.variant) ?? w.variants[0];
+  if (!v) return null;
+  const wantDark = lookIsDark(v);
+  const now = resolveTheme(s.theme, systemPrefersDark());
+  if (now.dark === wantDark) return null;
+  const remembered = findTheme(wantDark ? s.lastDarkTheme : s.lastLightTheme);
+  const target = remembered && remembered.dark === wantDark ? remembered : themeById(wantDark ? DEFAULT_DARK_THEME : DEFAULT_THEME);
+  const before = s.theme;
+  // the theme being left is remembered too (Follow System is not a theme of its own), so the other kind of look brings it back
+  const keep = s.theme === 'system' ? {} : now.dark ? { lastDarkTheme: now.id } : { lastLightTheme: now.id };
+  updateSettings({ ...keep, theme: target.id });
+  toast(`Switched to ${target.name} to suit this look`, 'info', 6000, { label: 'Undo', run: () => updateSettings({ theme: before }) });
+  return target;
 }
 
 /**

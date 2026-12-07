@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { settings } from '../../core/settings';
+  import { settings, updateSettings } from '../../core/settings';
   import { sfx } from '../../core/audio';
   import { WASH_MAX, WASH_MIN, buildScene, effectiveWash, resolveLook, type WallpaperManifest } from '../../core/wallpaper';
   import Icon from '../../ui/Icon.svelte';
   import Slider from '../../ui/Slider.svelte';
   import Toggle from '../../ui/Toggle.svelte';
   import WallpaperScene from '../wallpaper/WallpaperScene.svelte';
-  import { changeLook, chooseWallpaper, wallpaperFloor, wallpapers } from '../wallpaper/state';
+  import { changeLook, chooseWallpaper, matchThemeToLook, wallpaperFloor, wallpapers } from '../wallpaper/state';
 
   // Wallpapers come inside the premium packs. Open ones can be chosen at once; earned ones show how far the
   // reading has got. Nothing shows at all until at least one wallpaper is installed.
@@ -67,6 +67,7 @@
       {/if}
       <Slider label="Softness" value={effectiveWash(look.wash, floor)} min={Math.min(floor, WASH_MAX - 0.05)} max={WASH_MAX} step={0.05} format={(n) => `${Math.round(n * 100)}%`} onchange={(n) => changeLook(chosen, { wash: n })} />
       {#if floor > WASH_MIN + 0.001}<p class="small">Softened at least this much to keep the text easy to read in your theme. Dark looks show best in a dark theme, and light looks in a light one.</p>{/if}
+      <Toggle label="Match the theme to the look" description="A night look brings back your last dark theme, and a day look your last light theme." checked={$settings.themeFollowsWallpaper} onchange={(v) => { updateSettings({ themeFollowsWallpaper: v }); if (v) matchThemeToLook(chosen); }} />
       <Toggle label="Keep it still" description={$settings.reducedMotion || $settings.lowPowerMode ? 'Already still, because Reduced motion or Low Power Mode is on.' : 'Nothing drifts or twinkles.'} checked={look.still || $settings.reducedMotion || $settings.lowPowerMode} onchange={(v) => changeLook(chosen, { still: v })} />
     </div>
   {/if}

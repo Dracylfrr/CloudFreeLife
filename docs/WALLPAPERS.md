@@ -17,6 +17,7 @@ Wallpapers travel inside the **premium story packs**, one small file each, so th
 - **Looks**: a few named colorings of the same scene (for example Dusk, Lamplight, Moonlit, Spring fair). Changing the look never moves the clouds.
 - **Clouds**: how many, within what the wallpaper allows.
 - **Softness**: how much of the page color lies over the scene. It can never be less than what keeps the small text readable on that look in the theme being used, so a dark look in a light theme is softened more. The slider's lowest point moves with the theme, and the picker says so.
+- **Match the theme to the look** (on by default): choosing a wallpaper, or one of its looks, switches to the dark theme used last when the look is a night sky, and to the light theme used last when it is a day sky. A look counts as night when the average brightness of its three sky colors is below 0.45. Nothing changes when the theme already suits the look. A short message says which theme it switched to, with Undo.
 - **Keep it still**: nothing drifts or twinkles. Reduced motion and Low Power Mode always keep it still, and it stands still while the window is hidden.
 
 Wallpapers are not drawn on the painting and game screens, which keep their plain background.
