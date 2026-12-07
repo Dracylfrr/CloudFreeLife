@@ -3,7 +3,7 @@
   import Icon from '../../ui/Icon.svelte';
   import { settings } from '../../core/settings';
   import type { CastMember } from './casts';
-  import { listen, listenRecorded, listenState, pauseListening, resumeListening, stopListening } from './player';
+  import { SKIP_SECONDS, listen, listenRecorded, listenState, nextRecordingSpeed, pauseListening, recordingActive, resumeListening, setRecordingSpeed, skipRecording, stopListening } from './player';
   import { modelReady, openVoices, refreshModel, speakersFor } from './state';
   import { voiceInfo } from './casts';
   import { loadPack } from './packs';
@@ -67,6 +67,10 @@
     void listen(paragraphs, speakersFor(storyId, cast), { from, extras });
   }
   const voices = () => openVoices({ storyId, title, cast });
+
+  // Skip and speed are only for a ready-made recording: live voices are made line by line and cannot jump.
+  const controls = $derived($recordingActive && (playing || paused));
+  const speedText = (v: number) => `${v}×`;
 </script>
 
 <div class="bar" role="group" aria-label="Read aloud">
@@ -80,6 +84,11 @@
       <Icon name={paused ? 'play' : 'pause'} size={17} /> {paused ? 'Keep listening' : 'Pause'}
     </button>
     <button class="side" onclick={stopListening} aria-label="Stop"><Icon name="stop" size={16} /></button>
+  {/if}
+  {#if controls}
+    <button class="side skip" onclick={() => skipRecording(-SKIP_SECONDS)} aria-label="Back {SKIP_SECONDS} seconds"><Icon name="undo" size={16} /> {SKIP_SECONDS}</button>
+    <button class="side skip" onclick={() => skipRecording(SKIP_SECONDS)} aria-label="Forward {SKIP_SECONDS} seconds">{SKIP_SECONDS} <Icon name="redo" size={16} /></button>
+    <button class="side speed" onclick={() => setRecordingSpeed(nextRecordingSpeed($settings.recordingSpeed))} aria-label="Speed {speedText($settings.recordingSpeed)}. Press to change." title="Change the speed">{speedText($settings.recordingSpeed)}</button>
   {/if}
   <button class="side voices" onclick={voices}><Icon name="sliders" size={16} /> Voices</button>
   {#if busy}<span class="hint">{$listenState.index > 0 ? 'The speech is made on this computer, so it pauses to catch up.' : 'Getting the first words ready. This takes a few seconds on this computer.'}</span>{/if}
@@ -112,6 +121,11 @@
   .side {
     color: var(--ink-soft);
     background: var(--panel-strong);
+  }
+  .speed {
+    min-width: 3.4em;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
   }
   button:hover:not(:disabled) {
     transform: translateY(-1px);

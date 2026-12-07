@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and the project uses [Semantic Versioning](https://semver.org).
 
+## [2.5.0]
+
+### Added
+- **Controls for recorded stories.** While a recording plays, the Listen bar now has buttons to go back 15 seconds or forward 15 seconds, and a speed button that goes through 0.75×, 1×, 1.25× and 1.5×. The voice keeps its own pitch at every speed, the highlighted paragraph follows to where you land, and the speed you choose is remembered for the next story. They work while paused too. Stories read by the voices made on your computer have no skip or speed buttons, because those are made line by line as you listen.
+
 ## [2.4.0]
 
 ### Added

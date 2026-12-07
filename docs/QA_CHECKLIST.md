@@ -38,6 +38,12 @@ Run through this on the **built** app (`npm run tauri build`, then the installed
 - [ ] Splash Wall: all 15 levels open; aim, click-throw, hold-to-charge throw; splat stays in the region; goals count correctly; color match hints; Wash and Save PNG.
 - [ ] Pause with P; minimize the window and confirm CPU drops to ~0.
 
+## 2.5.0 checks (skip and speed for recordings)
+- [ ] Play a downloaded recording: the Listen bar shows Pause, Stop, back 15, forward 15, a speed button and Voices. Stories read by the computer's own voices show no back, forward or speed buttons.
+- [ ] Back 15 and forward 15 move about 15 seconds each way, work while paused (and stay paused), and the highlighted paragraph follows to where you land; forward near the end finishes the story.
+- [ ] The speed button goes 1× > 1.25× > 1.5× > 0.75× > 1× and the voice sounds the same, only quicker or slower. The speed carries over to the next story and after restarting the app.
+- [ ] Do the same with a recording of a paid story (locked, with a license).
+
 ## 2.4.0 checks (recordings in every voice, locked recordings)
 - [ ] Settings > Voices: every voice shows "22 of 22 stories" on offer (no "coming soon"), Download all fetches a voice with a progress bar, and Remove frees the space.
 - [ ] A story's Voices window offers its recording in the chosen voice; Listen then starts at once and highlights each paragraph.

@@ -50,6 +50,8 @@ export interface Settings {
   voiceNarrator: string;
   voiceNarratorSpeed: number;
   voiceCasts: SavedCasts;
+  /** How fast a ready-made recording is played (1 = as recorded). Pitch stays the same. */
+  recordingSpeed: number;
   /** One-tap feeling preset (v1.3): shapes music, ambience, sound softness and ambient speed. */
   mood: Mood;
   // Accessibility
@@ -99,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceNarrator: DEFAULT_NARRATOR_VOICE,
   voiceNarratorSpeed: DEFAULT_NARRATOR_SPEED,
   voiceCasts: {},
+  recordingSpeed: 1,
   mood: 'default',
   reducedMotion: false,
   disableParticles: false,
@@ -166,6 +169,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     // voice becomes the new one, and the narrator choices made inside single stories are dropped so that the voice and
     // speed chosen in Settings apply to every story again. After that the choices are the person's own.
     ...voiceFields(r, d),
+    recordingSpeed: num(r.recordingSpeed, d.recordingSpeed, 0.5, 2),
     mood: (MOODS as readonly string[]).includes(r.mood as string) ? (r.mood as Mood) : d.mood,
     reducedMotion: bool(r.reducedMotion, d.reducedMotion),
     disableParticles: bool(r.disableParticles, d.disableParticles),
