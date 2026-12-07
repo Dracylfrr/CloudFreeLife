@@ -38,6 +38,16 @@ Run through this on the **built** app (`npm run tauri build`, then the installed
 - [ ] Splash Wall: all 15 levels open; aim, click-throw, hold-to-charge throw; splat stays in the region; goals count correctly; color match hints; Wash and Save PNG.
 - [ ] Pause with P; minimize the window and confirm CPU drops to ~0.
 
+## 2.6.0 checks (wallpapers)
+- [ ] With no premium pack that carries wallpapers installed, Settings > Display shows no Wallpaper section and the background is as before.
+- [ ] After installing the updated Lantern Lane, Cozy Collection and Hero Adventures packs (1.1.0), Settings > Display > Wallpaper lists a Plain card, one open wallpaper and one locked wallpaper per pack; each locked card says what to read and how far along it is.
+- [ ] Choose an open wallpaper: the scene shows behind every screen, the looks change its colors without moving the clouds, the clouds slider adds and removes clouds, Softness changes how much of the page color lies over it, Keep it still stops all movement.
+- [ ] Dark looks in a light theme are softened more (Softness cannot go below a stated minimum); switch to Moonlight and the minimum drops. The text on the page stays easy to read in every theme.
+- [ ] Reduced motion and Low Power Mode keep the wallpaper still; minimize the window and the drifting stops.
+- [ ] The painting and game screens keep their plain background; choosing Plain again brings the drifting clouds back.
+- [ ] Finish the last story of a series (an ending in the last adventure for Hero Adventures): a message says a new wallpaper is unlocked and its button opens the picker; the card is now choosable.
+- [ ] Remove a pack that carries the chosen wallpaper: the app falls back to the plain background without an error.
+
 ## 2.5.0 checks (skip and speed for recordings)
 - [ ] Play a downloaded recording: the Listen bar shows Pause, Stop, back 15, forward 15, a speed button and Voices. Stories read by the computer's own voices show no back, forward or speed buttons.
 - [ ] Back 15 and forward 15 move about 15 seconds each way, work while paused (and stay paused), and the highlighted paragraph follows to where you land; forward near the end finishes the story.

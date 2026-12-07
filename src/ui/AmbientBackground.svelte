@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { onAmbientTick } from './ticker';
   import { settings } from '../core/settings';
@@ -40,7 +39,8 @@
   let bubbleEls: HTMLSpanElement[] = [];
   let sparkEls: SVGSVGElement[] = [];
 
-  onMount(() => {
+  // Starts and stops with `calm` (a wallpaper or a painting screen takes the scenery's place), not only when first shown.
+  $effect(() => {
     if (calm) return;
     // Mood presets slow the drifting down; the clock is integrated so changing mood never makes things jump.
     let last = -1;

@@ -85,6 +85,7 @@ Books, pages, palettes and levels are plain JSON + SVG — nothing is hard-coded
 - [docs/CREATING_LEVELS.md](docs/CREATING_LEVELS.md)
 - [docs/CREATING_WELLNESS.md](docs/CREATING_WELLNESS.md) (meditation sessions and Exercise cards)
 - [docs/CREATING_STORIES.md](docs/CREATING_STORIES.md) (stories, illustrated stories, adventures)
+- [docs/WALLPAPERS.md](docs/WALLPAPERS.md) (wallpapers inside premium packs)
 - [docs/THEMES_AND_AUDIO.md](docs/THEMES_AND_AUDIO.md) (themes, moods and music)
 - [docs/PUBLISHING_CONTENT.md](docs/PUBLISHING_CONTENT.md)
 - [docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md)

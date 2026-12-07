@@ -7,6 +7,8 @@ import { sanitizeAvatar, sanitizeLooks, type AvatarConfig, type SavedLook } from
 import { cleanFrame, isFrame } from '../features/avatar/frames';
 import { DEFAULT_NARRATOR_SPEED, DEFAULT_NARRATOR_VOICE, clampSpeed, isVoice, sanitizeSavedCasts, withoutNarrator, type SavedCasts } from '../features/voices/casts';
 import { isPaintMode, modeFromLegacy, type PaintMode } from '../features/painting/paintMode';
+import { sanitizeWallpaperLooks, type WallpaperLook } from './wallpaper';
+import { ID_RE } from './manifests';
 
 export const SETTINGS_PATH = 'settings.json';
 export const SETTINGS_SCHEMA = 3;
@@ -52,6 +54,12 @@ export interface Settings {
   voiceCasts: SavedCasts;
   /** How fast a ready-made recording is played (1 = as recorded). Pitch stays the same. */
   recordingSpeed: number;
+  /** The wallpaper behind the app: an id from an installed pack, or 'none' for the plain colors of the theme. */
+  wallpaper: string;
+  /** What was chosen for each wallpaper (variant, clouds, softness, still). */
+  wallpaperLooks: Record<string, WallpaperLook>;
+  /** Wallpapers the person has already been told about (null until first checked). */
+  wallpapersSeen: string[] | null;
   /** One-tap feeling preset (v1.3): shapes music, ambience, sound softness and ambient speed. */
   mood: Mood;
   // Accessibility
@@ -102,6 +110,9 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceNarratorSpeed: DEFAULT_NARRATOR_SPEED,
   voiceCasts: {},
   recordingSpeed: 1,
+  wallpaper: 'none',
+  wallpaperLooks: {},
+  wallpapersSeen: null,
   mood: 'default',
   reducedMotion: false,
   disableParticles: false,
@@ -170,6 +181,9 @@ export function sanitizeSettings(raw: unknown): Settings {
     // speed chosen in Settings apply to every story again. After that the choices are the person's own.
     ...voiceFields(r, d),
     recordingSpeed: num(r.recordingSpeed, d.recordingSpeed, 0.5, 2),
+    wallpaper: typeof r.wallpaper === 'string' && (r.wallpaper === 'none' || ID_RE.test(r.wallpaper)) ? r.wallpaper : d.wallpaper,
+    wallpaperLooks: sanitizeWallpaperLooks(r.wallpaperLooks),
+    wallpapersSeen: Array.isArray(r.wallpapersSeen) ? [...new Set(r.wallpapersSeen.filter((x): x is string => typeof x === 'string' && ID_RE.test(x)))].slice(0, 100) : null,
     mood: (MOODS as readonly string[]).includes(r.mood as string) ? (r.mood as Mood) : d.mood,
     reducedMotion: bool(r.reducedMotion, d.reducedMotion),
     disableParticles: bool(r.disableParticles, d.disableParticles),

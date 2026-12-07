@@ -2,6 +2,8 @@
   import { route } from './core/router';
   import { catalog } from './core/content/registry';
   import AmbientBackground from './ui/AmbientBackground.svelte';
+  import WallpaperLayer from './features/wallpaper/WallpaperLayer.svelte';
+  import { activeWallpaper } from './features/wallpaper/state';
   import Sidebar from './ui/Sidebar.svelte';
   import DialogHost from './ui/DialogHost.svelte';
   import AvatarEditor from './features/avatar/AvatarEditor.svelte';
@@ -24,7 +26,8 @@
   const immersive = $derived($route.name === 'paint' || $route.name === 'breaker' || $route.name === 'splash' || $route.name === 'memory' || $route.name === 'puzzle' || $route.name === 'bubbles' || $route.name === 'catcher' || $route.name === 'zen' || $route.name === 'flow');
 </script>
 
-<AmbientBackground calm={immersive} />
+<AmbientBackground calm={immersive || !!$activeWallpaper} />
+<WallpaperLayer calm={immersive} />
 
 {#if !$catalog.ready}
   <div class="boot"><Logo size={96} /></div>

@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and the project uses [Semantic Versioning](https://semver.org).
 
+## [2.6.0]
+
+### Added
+- **Wallpapers.** Soft scenes behind the whole app: a sky, a glowing sun or moon, drifting clouds, hills and floating lights. They come with the premium story packs, and each pack has two. Choose one in Settings > Display > Wallpaper, then pick a look (for example Dusk, Lamplight or Moonlit), how many clouds there are, how soft the scene is, and whether it drifts or stays still. The first wallpaper of each pack is open as soon as the pack is installed. The second is earned by reading the whole series to the end: every story of Lantern Lane, every story of the Cozy Collection, and an ending in every Hero Adventure. The app tells you once when you earn one.
+- The scene is softened more over dark looks in a light theme (and the other way round) so the text always stays easy to read, and it stands still with Reduced motion, Low Power Mode or when the window is hidden. It is not drawn on the painting and game screens.
+
+### Changed
+- The drifting clouds of the plain background now start and stop properly when a wallpaper is switched on or off.
+
 ## [2.5.0]
 
 ### Added

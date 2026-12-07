@@ -17,6 +17,7 @@ import { getStorage, isTauri } from './core/storage';
 import { refreshArtworks } from './features/gallery/artwork';
 import { cleanUpInstallers, startupUpdateCheck } from './features/updates/updater';
 import { startFrameUnlockWatcher } from './features/avatar/unlocks';
+import { startWallpaperWatcher } from './features/wallpaper/state';
 
 async function boot() {
   const target = document.getElementById('app')!;
@@ -41,6 +42,8 @@ async function boot() {
   applySettingsToDocument(getSettings());
   // Say so when finishing stories or game levels earns a new avatar frame.
   startFrameUnlockWatcher();
+  // Say so when reading every story of a series earns a wallpaper.
+  startWallpaperWatcher();
   // Small local progress files are written shortly after a change; this makes sure they are
   // also written when you move to another screen or close the window.
   onBeforeLeave(() => Promise.all([flushStoryProgress(), meditationProgress.flush(), movementProgress.flush(), gamesProgress.flush(), albums.flush(), saveSettingsNow()]).then(() => undefined));

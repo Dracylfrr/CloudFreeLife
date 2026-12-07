@@ -37,6 +37,8 @@ This writes `release/lantern_lane_v1.0.0.dreampack` and `release/cloud-freelife-
 
 `docs/premium/build-premium-pack.yml` is a workflow for the private repo that does the same on a tag push. It needs two secrets there: `PACK_KEYS_JSON` (the contents of `~/.dream-dlc/pack-keys.json`) and `PUBLIC_RELEASES_TOKEN` (a fine-grained token with write access to the public repo's releases only).
 
+Packs can also carry wallpapers (`wallpapers/<id>.json`); see [WALLPAPERS.md](WALLPAPERS.md). A pack that adds them should raise its `minAppVersion` to 2.6.0 and its version, so older apps keep the older pack.
+
 ## Make a license
 
 ```powershell

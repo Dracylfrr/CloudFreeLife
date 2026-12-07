@@ -8,6 +8,7 @@
  */
 import { themeFromPack, validateThemePack, type ThemePackManifest } from '../themePack';
 import { registerThemes } from '../themes';
+import { validateWallpaper, type WallpaperManifest } from '../wallpaper';
 import { get, writable } from 'svelte/store';
 import {
   checkCompatibility,
@@ -109,6 +110,9 @@ export interface LoadedFlowLevel extends Located {
 export interface LoadedThemePack extends Located {
   manifest: ThemePackManifest;
 }
+export interface LoadedWallpaper extends Located {
+  manifest: WallpaperManifest;
+}
 export interface LoadedMeditation extends Located {
   folder: string;
   manifest: MeditationManifest;
@@ -147,13 +151,14 @@ export interface Catalog {
   meditations: LoadedMeditation[];
   movements: LoadedMovement[];
   themes: LoadedThemePack[];
+  wallpapers: LoadedWallpaper[];
   stories: LoadedStory[];
   adventures: LoadedAdventure[];
   /** Content that exists but was not usable (invalid or needs a newer app). */
   skipped: Skipped[];
 }
 
-const empty = (): Catalog => ({ ready: false, books: [], palettes: [], breakerLevels: [], splashLevels: [], memoryLevels: [], puzzleLevels: [], bubbleLevels: [], catcherLevels: [], zenLevels: [], flowLevels: [], meditations: [], movements: [], themes: [], stories: [], adventures: [], skipped: [] });
+const empty = (): Catalog => ({ ready: false, books: [], palettes: [], breakerLevels: [], splashLevels: [], memoryLevels: [], puzzleLevels: [], bubbleLevels: [], catcherLevels: [], zenLevels: [], flowLevels: [], meditations: [], movements: [], themes: [], wallpapers: [], stories: [], adventures: [], skipped: [] });
 
 const store = writable<Catalog>(empty());
 export const catalog = { subscribe: store.subscribe };
@@ -256,6 +261,25 @@ async function loadThemePacks(tree: ContentTree, skipped: Skipped[], appVersion?
   return out;
 }
 
+async function loadWallpapers(tree: ContentTree, skipped: Skipped[], appVersion?: string): Promise<LoadedWallpaper[]> {
+  const out: LoadedWallpaper[] = [];
+  for (const file of await tree.listFiles('wallpapers')) {
+    if (!file.endsWith('.json')) continue;
+    const raw = await tree.readJson(`wallpapers/${file}`);
+    const v = validateWallpaper(raw, `wallpapers/${file}`);
+    if (!v.ok) {
+      skipped.push({ where: `wallpapers/${file}`, reason: v.errors.join('; ') });
+      continue;
+    }
+    if (!checkCompatibility(v.value, appVersion).ok) {
+      skipped.push({ where: `wallpapers/${file}`, reason: `Requires Project D.R.E.A.M ${v.value.minAppVersion}` });
+      continue;
+    }
+    out.push({ source: tree.source, tree, dir: 'wallpapers', manifest: v.value });
+  }
+  return out;
+}
+
 type GameFolder = 'pastel_breaker' | 'splash_wall' | 'memory_meadow' | 'pastel_puzzle' | 'bubble_garden' | 'cloud_catcher' | 'zen_garden' | 'paint_flow';
 
 async function loadLevels<T extends BreakerLevel | SplashLevel | MemoryLevel | PuzzleLevel | BubbleLevel | CatcherLevel | ZenLevel | FlowLevel>(
@@ -346,6 +370,7 @@ export async function buildCatalog(trees: ContentTree[], appVersion?: string): P
   const meditations: LoadedMeditation[] = [];
   const movements: LoadedMovement[] = [];
   const themes: LoadedThemePack[] = [];
+  const wallpapers: LoadedWallpaper[] = [];
   const stories: LoadedStory[] = [];
   const adventures: LoadedAdventure[] = [];
   for (const tree of trees) {
@@ -353,6 +378,7 @@ export async function buildCatalog(trees: ContentTree[], appVersion?: string): P
       books.push(...(await loadBooks(tree, skipped, appVersion)));
       palettes.push(...(await loadPalettes(tree, skipped, appVersion)));
       themes.push(...(await loadThemePacks(tree, skipped, appVersion)));
+      wallpapers.push(...(await loadWallpapers(tree, skipped, appVersion)));
       breaker.push(...(await loadLevels<BreakerLevel>(tree, 'pastel_breaker', skipped, appVersion)));
       splash.push(...(await loadLevels<SplashLevel>(tree, 'splash_wall', skipped, appVersion)));
       memory.push(...(await loadLevels<MemoryLevel>(tree, 'memory_meadow', skipped, appVersion)));
@@ -386,6 +412,7 @@ export async function buildCatalog(trees: ContentTree[], appVersion?: string): P
     meditations: mergeById(meditations, (l) => l.manifest.id, (l) => l.manifest.version).sort(byOrder),
     movements: mergeById(movements, (l) => l.manifest.id, (l) => l.manifest.version).sort(byOrder),
     themes: mergeById(themes, (l) => l.manifest.id, (l) => l.manifest.version).sort((a, b) => a.manifest.name.localeCompare(b.manifest.name)),
+    wallpapers: mergeById(wallpapers, (l) => l.manifest.id, (l) => l.manifest.version).sort((a, b) => a.manifest.name.localeCompare(b.manifest.name)),
     stories: mergeById(stories, (l) => l.manifest.id, (l) => l.manifest.version).sort(byOrder),
     adventures: mergeById(adventures, (l) => l.manifest.id, (l) => l.manifest.version).sort(byOrder),
     skipped

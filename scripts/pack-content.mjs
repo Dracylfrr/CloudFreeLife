@@ -37,7 +37,7 @@ if (!id || !version || !name) {
 if (!/^[a-z0-9][a-z0-9_]*$/.test(id)) throw new Error('--id must be lowercase letters, digits and underscores');
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('--version must look like 1.0.0');
 
-const allowed = [/^books\/[a-z0-9_]+\//, /^palettes\/[a-z0-9_]+\.json$/, /^themes\/[a-z0-9_]+\.json$/, /^minigames\/(pastel_breaker|splash_wall|memory_meadow|pastel_puzzle|bubble_garden|cloud_catcher|zen_garden|paint_flow)\/levels\/[a-z0-9_]+\//, /^stories\/(relaxing|adventures)\/[a-z0-9_]+\//, /^(meditation|movement)\/[a-z0-9_]+\//];
+const allowed = [/^books\/[a-z0-9_]+\//, /^palettes\/[a-z0-9_]+\.json$/, /^themes\/[a-z0-9_]+\.json$/, /^wallpapers\/[a-z0-9_]+\.json$/, /^minigames\/(pastel_breaker|splash_wall|memory_meadow|pastel_puzzle|bubble_garden|cloud_catcher|zen_garden|paint_flow)\/levels\/[a-z0-9_]+\//, /^stories\/(relaxing|adventures)\/[a-z0-9_]+\//, /^(meditation|movement)\/[a-z0-9_]+\//];
 const exts = ['.json', '.svg', '.png', '.webp'];
 
 async function walk(dir) {
