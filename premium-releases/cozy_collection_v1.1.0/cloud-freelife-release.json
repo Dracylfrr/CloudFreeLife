@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "release": "1.1.0",
+  "content": [
+    {
+      "type": "stories",
+      "id": "cozy_collection",
+      "name": "Cozy Collection",
+      "description": "Six gentle stories: a kite maker, a snail postman, a mountain hot spring, a dream weaver, a floating island and a lighthouse cat.",
+      "version": "1.1.0",
+      "minAppVersion": "2.6.0",
+      "premium": true,
+      "asset": {
+        "name": "cozy_collection_v1.1.0.dreampack",
+        "sha256": "1214f3007c2ba869f3abd2067929aee82f453eee46fc7792553e202c6a8c1124",
+        "size": 115117,
+        "contentType": "application/octet-stream"
+      }
+    }
+  ]
+}

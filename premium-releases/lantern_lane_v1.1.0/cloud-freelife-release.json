@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "release": "1.1.0",
+  "content": [
+    {
+      "type": "stories",
+      "id": "lantern_lane",
+      "name": "Lantern Lane",
+      "description": "Two more evenings at the little library on Lantern Lane: The Library After Dark and The Lantern Lane Spring Fair.",
+      "version": "1.1.0",
+      "minAppVersion": "2.6.0",
+      "premium": true,
+      "asset": {
+        "name": "lantern_lane_v1.1.0.dreampack",
+        "sha256": "305db4ee6c228b80c19453e19e98dcede45382f0a353f7261157cf5d99303202",
+        "size": 47699,
+        "contentType": "application/octet-stream"
+      }
+    }
+  ]
+}

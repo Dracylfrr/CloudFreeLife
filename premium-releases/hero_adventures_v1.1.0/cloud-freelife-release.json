@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "release": "1.1.0",
+  "content": [
+    {
+      "type": "adventures",
+      "id": "hero_adventures",
+      "name": "Hero Adventures",
+      "description": "Ten adventures where you are the hero, with your own avatar and many endings: dragons, castles, clock towers, kites, lighthouses and sky ships.",
+      "version": "1.1.0",
+      "minAppVersion": "2.6.0",
+      "premium": true,
+      "asset": {
+        "name": "hero_adventures_v1.1.0.dreampack",
+        "sha256": "3fa5fa6017ee5ab747d82457e8dc961ffe39d5fc05b7b93f559ca3dcbf2b0293",
+        "size": 360610,
+        "contentType": "application/octet-stream"
+      }
+    }
+  ]
+}
