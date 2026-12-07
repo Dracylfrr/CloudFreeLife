@@ -54,9 +54,12 @@ jobs:
         if: steps.chk.outputs.build == 'true'
         with:
           files: release/*
+          # a content pack is never the "latest release": that link is for the app itself
+          make_latest: "false"
       - uses: softprops/action-gh-release@v2
         if: steps.chk.outputs.premium == 'true'
         with:
           name: ${{ github.ref_name }}
           body: Premium content. It is encrypted and needs a license to open.
           files: premium-releases/${{ github.ref_name }}/*
+          make_latest: "false"
