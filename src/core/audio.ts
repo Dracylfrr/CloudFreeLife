@@ -14,7 +14,8 @@
  */
 import { settings, type Settings } from './settings';
 import { effectiveMusic, moodProfile } from './moods';
-import { BUBBLE_RISE, MUSIC, noteHz, type MusicDef } from './music';
+import { MUSIC, TWINKLE_SPREAD, harpRipple, noteHz, type MusicDef } from './music';
+import { isAmbienceKind, renderAmbience, type AmbienceKind } from './ambience';
 import { isAppHidden, onVisibilityChange } from './visibility';
 
 type Bus = 'music' | 'ambience' | 'effects' | 'painting';
@@ -24,7 +25,19 @@ let master: GainNode | null = null;
 let reverbIn: GainNode | null = null;
 const buses: Partial<Record<Bus, GainNode>> = {};
 let noiseBuf: AudioBuffer | null = null;
-let rainBuf: AudioBuffer | null = null;
+/** Background sounds, made the first time each one is wanted and then kept. */
+const ambienceBufs = new Map<AmbienceKind, AudioBuffer>();
+
+function ambienceBuffer(c: AudioContext, kind: AmbienceKind): AudioBuffer {
+  let b = ambienceBufs.get(kind);
+  if (!b) {
+    const data = renderAmbience(kind, c.sampleRate);
+    b = c.createBuffer(1, data.length, c.sampleRate);
+    b.getChannelData(0).set(data);
+    ambienceBufs.set(kind, b);
+  }
+  return b;
+}
 let current: Settings | null = null;
 /** 1 normally; a spare multiplier on music and ambience volume (kept at 1). */
 let duck = 1;
@@ -78,14 +91,6 @@ function ensure(): AudioContext | null {
     // brownish noise: soft, no hiss
     last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04;
     d[i] = last * 3.2;
-  }
-  // a lighter, rain-like noise for the Rain Pause track
-  rainBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const r = rainBuf.getChannelData(0);
-  let p = 0;
-  for (let i = 0; i < len; i++) {
-    p += 0.6 * ((Math.random() * 2 - 1) - p);
-    r[i] = p * 0.9;
   }
   applyVolumes();
   return ctx;
@@ -339,15 +344,20 @@ export const preview = {
     setTimeout(() => brushSound.end(), 800);
   },
   ambience() {
-    if (current?.ambienceOn) return; // already audible
-    startAmbience();
+    if (wantedAmbience()) return; // already audible
+    playAmbience(current?.ambienceKind ?? 'hush');
     setTimeout(() => {
-      if (!current?.ambienceOn) stopAmbience();
+      if (!wantedAmbience()) playAmbience(null);
     }, 2600);
   },
+  /** A few notes of the chosen track's own instrument. */
   music() {
-    bell(noteHz(SFX_ROOT, 0), { bus: 'music', dur: 2, gain: 0.06, wet: 0.6 });
-    bell(noteHz(SFX_ROOT, 7), { bus: 'music', dur: 2, gain: 0.05, delay: 0.25, wet: 0.6 });
+    const def = MUSIC[(wantedMusic() ?? current?.musicMood ?? 'morning') as keyof typeof MUSIC] ?? MUSIC.morning;
+    const c = canPlay('music');
+    if (!c || !buses.music) return;
+    const chord = def.chords[0];
+    const picks = def.voice === 'harp' ? harpRipple(chord, 4) : def.voice === 'stars' ? def.scale.slice(-3).reverse() : chord.slice(0, 3).map((s) => s + 24);
+    picks.forEach((semi, i) => playVoice(def, noteHz(def.root, semi), i * (def.voice === 'harp' ? 0.35 : 0.7), def.note * 1.3, buses.music!));
   }
 };
 
@@ -449,10 +459,14 @@ function padNote(c: AudioContext, freq: number, t0: number, seconds: number, def
   g.gain.linearRampToValueAtTime(0.0001, end);
   const f = c.createBiquadFilter();
   f.type = 'lowpass';
-  f.frequency.value = def.padCutoff;
+  // the pad slowly opens up and settles again over each chord, a little like breathing
+  const cut = def.padCutoff;
+  f.frequency.setValueAtTime(cut * (1 - def.padSwell * 0.4), t0);
+  f.frequency.linearRampToValueAtTime(cut * (1 + def.padSwell * 0.5), t0 + seconds * 0.55);
+  f.frequency.linearRampToValueAtTime(cut * (1 - def.padSwell * 0.3), end);
   f.connect(g).connect(out);
   // Light on purpose: one sine per chord tone (two on the low root for warmth) and no reverb on the
-  // pad itself, so the room reverb only has to work when a bell rings. This keeps the music cheap.
+  // pad itself, so the room reverb only has to work when the instrument plays. This keeps the music cheap.
   const layers: [OscillatorType, number][] = rich ? [['sine', -4], ['triangle', 5]] : [['sine', 0]];
   for (const [type, detune] of layers) {
     const o = c.createOscillator();
@@ -467,9 +481,96 @@ function padNote(c: AudioContext, freq: number, t0: number, seconds: number, def
   }
 }
 
-/** A soft bubble: a rounded sine that rises a little as it "blooms", then fades. */
-function bloop(freq: number, delay: number, level: number, out: AudioNode) {
-  tone({ freq, to: freq * BUBBLE_RISE, glide: 0.07, dur: 0.34, gain: level, attack: 0.006, lp: 1500, wet: 0.35, bus: 'music', out, delay });
+/**
+ * One note of a track's own instrument. Every note starts gently and lasts a long while, so nothing in the music is
+ * short: no beeps, plinks or quick runs, only notes that bloom and fade slowly.
+ */
+function playVoice(def: MusicDef, freq: number, delay: number, level: number, out: AudioNode) {
+  const common = { bus: 'music' as const, out, delay, wet: def.wet };
+  switch (def.voice) {
+    case 'harp':
+      // a softly plucked string with a long ring
+      tone({ ...common, freq, dur: 4.2, gain: level, attack: MUSIC_ATTACK, lp: 2200 });
+      tone({ ...common, freq: freq * 2, dur: 2.4, gain: level * 0.16, attack: MUSIC_ATTACK, lp: 2400 });
+      break;
+    case 'kalimba':
+      // a round, wooden note that rings on
+      tone({ ...common, freq, dur: 2.8, gain: level, attack: MUSIC_ATTACK, lp: 1500 });
+      tone({ ...common, freq: freq * 2, dur: 2.2, gain: level * 0.1, attack: MUSIC_ATTACK, lp: 2000 });
+      break;
+    case 'piano':
+      // a soft, felted piano: gentle start, long fade, a warm octave that fades sooner
+      tone({ ...common, freq, dur: 4.8, gain: level, attack: 0.04, lp: 1500 });
+      tone({ ...common, freq: freq * 2, dur: 2.4, gain: level * 0.28, attack: 0.04, lp: 1800 });
+      break;
+    case 'stars': {
+      // a star glows in slowly and fades: two nearly equal tones whose slow beating is the twinkle
+      const dur = 3.5 + Math.random() * 2;
+      const attack = 0.5 + Math.random() * 0.5;
+      tone({ ...common, freq, dur, gain: level * 0.6, attack, lp: 3000 });
+      tone({ ...common, freq: freq * TWINKLE_SPREAD, dur: dur * 0.95, gain: level * 0.5, attack: attack * 1.2, lp: 3000 });
+      break;
+    }
+  }
+}
+
+const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+
+/** What the instrument plays over one chord. Each instrument has its own way of moving, always unhurried. */
+function playPart(def: MusicDef, chord: number[], count: number, out: AudioNode) {
+  if (count <= 0) return;
+  const hz = (semi: number) => noteHz(def.root, semi);
+  const span = Math.max(1, def.chordSeconds - 5);
+  switch (def.voice) {
+    case 'harp': {
+      // a slow ripple up through the chord as it arrives, and sometimes a softer one drifting back down later
+      let at = 0.3;
+      for (const semi of harpRipple(chord, count)) {
+        playVoice(def, hz(semi), at, def.note * (0.8 + Math.random() * 0.3), out);
+        at += 0.34 + Math.random() * 0.1;
+      }
+      if (Math.random() < 0.5) {
+        at = def.chordSeconds * 0.55 + Math.random() * 1.2;
+        for (const semi of harpRipple(chord, Math.max(2, count - 3)).reverse()) {
+          playVoice(def, hz(semi), at, def.note * 0.6, out);
+          at += 0.45 + Math.random() * 0.1;
+        }
+      }
+      break;
+    }
+    case 'kalimba': {
+      // one or two slow little tunes that walk up and down the scale
+      const phrases = count > 3 ? 2 : 1;
+      let left = count;
+      for (let p = 0; p < phrases; p++) {
+        const len = p === phrases - 1 ? left : Math.ceil(left / 2);
+        left -= len;
+        let at = 0.8 + (p * def.chordSeconds) / phrases + Math.random() * 1.0;
+        let i = Math.floor(Math.random() * def.scale.length);
+        for (let k = 0; k < len; k++) {
+          playVoice(def, hz(def.scale[i]), at, def.note * (0.75 + Math.random() * 0.3), out);
+          at += 0.75 + Math.random() * 0.3;
+          i = Math.max(0, Math.min(def.scale.length - 1, i + pick([-2, -1, -1, 1, 1, 2, 0])));
+        }
+      }
+      break;
+    }
+    case 'piano': {
+      // a few single notes, far apart, now and then with a soft lower note under them
+      for (let k = 0; k < count; k++) {
+        const at = 1.2 + Math.random() * span;
+        const semi = Math.random() < 0.6 ? pick(chord) + 12 : pick(def.scale);
+        playVoice(def, hz(semi), at, def.note * (0.75 + Math.random() * 0.3), out);
+        if (Math.random() < 0.25) playVoice(def, hz(pick(chord)), at, def.note * 0.5, out);
+      }
+      break;
+    }
+    case 'stars': {
+      // stars glow here and there across the sky, one at a time, never in a quick run
+      for (let k = 0; k < count; k++) playVoice(def, hz(pick(def.scale)), 0.5 + Math.random() * span, def.note * (0.6 + Math.random() * 0.4), out);
+      break;
+    }
+  }
 }
 
 function playChord(s: Session) {
@@ -481,31 +582,18 @@ function playChord(s: Session) {
   const level = def.pad / Math.sqrt(chord.length);
   for (const semi of chord) padNote(c, noteHz(def.root, semi + 12), t0, def.chordSeconds, def, s.out, level);
   padNote(c, noteHz(def.root, chord[0]), t0, def.chordSeconds, def, s.out, level * 0.9, true); // a low root underneath
-  // a few soft bells, mostly chord tones, never on a beat grid
-  const count = Math.max(0, Math.round(def.bells * (0.6 + Math.random() * 0.8)));
-  for (let i = 0; i < count; i++) {
-    const at = 1.5 + Math.random() * Math.max(1, def.chordSeconds - 4);
-    const semi = Math.random() < 0.6 ? chord[Math.floor(Math.random() * chord.length)] + 12 * (1 + Math.floor(Math.random() * 2)) : def.scale[Math.floor(Math.random() * def.scale.length)];
-    bell(noteHz(def.root, semi), { bus: 'music', out: s.out, delay: at, dur: 4.6, gain: def.bell, wet: def.wet, attack: 0.03 });
-  }
-  // little runs of soft bubbles, off the beat, wandering up and down the scale. They step far back
-  // while a meditation is running so a quiet session stays quiet.
-  const bubbleScale = sessionSound !== null ? 0.25 : 1;
-  let left = Math.round(def.bubbles * bubbleScale * (0.7 + Math.random() * 0.6));
-  while (left > 0) {
-    const run = Math.min(left, 2 + Math.floor(Math.random() * 3));
-    let at = 0.8 + Math.random() * Math.max(1, def.chordSeconds - 3.5);
-    let i = Math.floor(Math.random() * def.scale.length);
-    for (let k = 0; k < run; k++) {
-      bloop(noteHz(def.root, def.scale[i] + 12), at, def.bubble * (0.75 + Math.random() * 0.35), s.out);
-      at += 0.14 + Math.random() * 0.13;
-      i = Math.max(0, Math.min(def.scale.length - 1, i + (Math.random() < 0.6 ? 1 : -1) * (1 + (Math.random() < 0.3 ? 1 : 0))));
-    }
-    left -= run;
-  }
+  // the instrument steps far back while a meditation is running, so a quiet session stays quiet
+  const quiet = sessionSound !== null ? 0.4 : 1;
+  playPart(def, chord, Math.round(def.notes * quiet * (0.7 + Math.random() * 0.6)), s.out);
   s.chord++;
   s.timer = setTimeout(() => playChord(s), def.chordSeconds * 1000 - 800);
 }
+
+/** The gentlest start any music note has (seconds), so none of them sounds like a tap or a beep. */
+export const MUSIC_ATTACK = 0.03;
+
+/** How loud the rain is under the Rain Pause track, compared with the rain chosen as a background sound. */
+const RAIN_UNDER_MUSIC = 0.45;
 
 function startMusic(def: MusicDef) {
   const c = canPlay('music');
@@ -515,20 +603,14 @@ function startMusic(def: MusicDef) {
   out.gain.linearRampToValueAtTime(1, c.currentTime + 3.5); // fade in
   out.connect(buses.music);
   const s: Session = { def, out, chord: 0, timer: null, rain: null };
-  if (def.rain && rainBuf) {
+  if (def.rain) {
     const src = c.createBufferSource();
-    src.buffer = rainBuf;
+    src.buffer = ambienceBuffer(c, 'rain');
     src.loop = true;
-    const hp = c.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 1100;
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 6500;
     const g = c.createGain();
-    g.gain.value = 0.16;
-    src.connect(hp).connect(lp).connect(g).connect(out);
-    src.start(0, Math.random());
+    g.gain.value = RAIN_UNDER_MUSIC;
+    src.connect(g).connect(out);
+    src.start(0, Math.random() * 4);
     s.rain = src;
   }
   session = s;
@@ -571,7 +653,6 @@ export function wantedMusic(s: Settings | null = current): string | null {
 /** What a meditation session plays under it. null = no session, normal music rules apply. */
 export type SessionSound = 'none' | 'rain' | 'hush' | 'garden';
 let sessionSound: SessionSound | null = null;
-let rainSrc: AudioBufferSourceNode | null = null;
 
 /** Starts (or, with null, ends) the sound of a meditation session. */
 export function setSessionSound(kind: SessionSound | null) {
@@ -579,68 +660,55 @@ export function setSessionSound(kind: SessionSound | null) {
   syncLoops();
 }
 
-function startRain() {
-  const c = canPlay('ambience');
-  if (!c || !rainBuf || rainSrc || !buses.ambience) return;
-  rainSrc = c.createBufferSource();
-  rainSrc.buffer = rainBuf;
-  rainSrc.loop = true;
-  const hp = c.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.value = 900;
-  const lp = c.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 6000;
-  const g = c.createGain();
-  g.gain.value = 0.5;
-  rainSrc.connect(hp).connect(lp).connect(g).connect(buses.ambience);
-  rainSrc.start(0, Math.random());
+/* ---------------------------- background sounds ---------------------------- */
+interface AmbienceLoop {
+  kind: AmbienceKind;
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+}
+let amb: AmbienceLoop | null = null;
+
+/** The background sound that should be playing now, or null. A meditation's own sound comes first. */
+export function wantedAmbience(s: Settings | null = current): AmbienceKind | null {
+  if (!s || s.muted) return null;
+  if (sessionSound === 'rain') return 'rain';
+  if (sessionSound === 'hush') return 'hush';
+  return s.ambienceOn ? (isAmbienceKind(s.ambienceKind) ? s.ambienceKind : 'hush') : null;
 }
 
-function stopRain() {
-  try {
-    rainSrc?.stop();
-  } catch {
-    /* already stopped */
+/** Plays one background sound (fading over from the last one), or fades it out with null. */
+function playAmbience(kind: AmbienceKind | null) {
+  if (amb && amb.kind === kind) return;
+  const old = amb;
+  amb = null;
+  if (old && ctx) {
+    old.gain.gain.cancelScheduledValues(ctx.currentTime);
+    old.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
+    setTimeout(() => {
+      try {
+        old.src.stop();
+        old.gain.disconnect();
+      } catch {
+        /* already stopped */
+      }
+    }, 1500);
   }
-  rainSrc = null;
-}
-
-/* ---------------------------- ambience (hush) ---------------------------- */
-let ambSrc: AudioBufferSourceNode | null = null;
-let ambLfo: OscillatorNode | null = null;
-
-function startAmbience() {
+  if (!kind) return;
   const c = canPlay('ambience');
-  if (!c || !noiseBuf || ambSrc) return;
-  ambSrc = c.createBufferSource();
-  ambSrc.buffer = noiseBuf;
-  ambSrc.loop = true;
-  const lp = c.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 520;
-  const g = c.createGain();
-  g.gain.value = 0.5;
-  ambLfo = c.createOscillator();
-  ambLfo.frequency.value = 0.07;
-  const lfoGain = c.createGain();
-  lfoGain.gain.value = 0.25;
-  ambLfo.connect(lfoGain).connect(g.gain);
-  ambSrc.connect(lp).connect(g).connect(buses.ambience!);
-  ambSrc.start();
-  ambLfo.start();
+  if (!c || !buses.ambience) return;
+  const src = c.createBufferSource();
+  src.buffer = ambienceBuffer(c, kind);
+  src.loop = true;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, c.currentTime);
+  gain.gain.linearRampToValueAtTime(1, c.currentTime + 1.5);
+  src.connect(gain).connect(buses.ambience);
+  src.start(0, Math.random() * 3);
+  amb = { kind, src, gain };
 }
 
-function stopAmbience() {
-  try {
-    ambSrc?.stop();
-    ambLfo?.stop();
-  } catch {
-    /* ignore */
-  }
-  ambSrc = null;
-  ambLfo = null;
-}
+/** Which background sound is playing now (for tests and the Settings screen). */
+export const playingAmbience = (): AmbienceKind | null => amb?.kind ?? null;
 
 function syncLoops() {
   if (!current) return;
@@ -653,11 +721,7 @@ function syncLoops() {
       startMusic(MUSIC[want as keyof typeof MUSIC]);
     }
   }
-  const hush = (current.ambienceOn || sessionSound === 'hush') && !isAppHidden() && !current.muted;
-  if (hush) startAmbience();
-  else stopAmbience();
-  if (sessionSound === 'rain' && !isAppHidden() && !current.muted) startRain();
-  else stopRain();
+  playAmbience(isAppHidden() ? null : wantedAmbience(current));
 }
 
 let initialised = false;
@@ -686,7 +750,7 @@ export function initAudio() {
     if (!ctx) return;
     if (isAppHidden()) {
       stopMusic(0.01);
-      stopAmbience();
+      playAmbience(null);
       void ctx.suspend();
     } else {
       void ctx.resume();
@@ -702,15 +766,13 @@ export function __resetAudioForTests() {
   master = null;
   reverbIn = null;
   noiseBuf = null;
-  rainBuf = null;
+  ambienceBufs.clear();
   current = null;
   duck = 1;
   initialised = false;
   session = null;
   sessionKey = '';
-  ambSrc = null;
-  ambLfo = null;
+  amb = null;
   sessionSound = null;
-  rainSrc = null;
   for (const k of Object.keys(buses) as Bus[]) delete buses[k];
 }

@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and the project uses [Semantic Versioning](https://semver.org).
 
+## [2.9.0]
+
+### Changed
+- **The background music no longer goes "boop boop boop".** The little bubble notes are gone. Each track now has an instrument of its own that sounds like its name: **Soft Morning** has slow harp ripples like first light, **Quiet Garden** a wooden kalimba playing slow little tunes, **Rain Pause** soft piano notes with rain outside, and **Starry Night** stars that glow and twinkle high above a deep, slow sky. The tracks also move at different paces, so they no longer sound alike. Nothing in the music is short any more: every note starts gently and rings for seconds, so there are no beeps or plinks.
+- The rain under Rain Pause and in rainy meditations sounds more like real rain: a steady, soft fall with no ticks.
+
+### Added
+- **Background sounds**: Settings > Audio now offers Soft hush, Rain, Ocean waves, Breeze, Fireplace, Forest stream and Waterfall. They are all smooth sounds that rise and fall slowly, with nothing short like chirps, ticks or crackles. Pick one and it starts playing; the Ambience slider sets how loud it is. Like the music, they are made on your computer, so nothing is downloaded.
+
 ## [2.8.0]
 
 ### Added

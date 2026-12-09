@@ -10,6 +10,7 @@
   import { sfx, preview } from '../../core/audio';
   import { MOOD_PROFILES } from '../../core/moods';
   import { MUSIC } from '../../core/music';
+  import { AMBIENCE, AMBIENCE_KINDS } from '../../core/ambience';
   import Toggle from '../../ui/Toggle.svelte';
   import { keepsInside, modeInfo, modeList } from '../painting/paintMode';
   import ThemePicker from './ThemePicker.svelte';
@@ -41,6 +42,7 @@
   const MOOD_LABEL = Object.fromEntries(MOODS.map((m) => [m, MOOD_PROFILES[m].label])) as Record<Mood, string>;
   const MOOD_HINT = Object.fromEntries(MOODS.map((m) => [m, MOOD_PROFILES[m].hint])) as Record<Mood, string>;
   const TRACKS = MUSIC_MOODS.map((id) => MUSIC[id]);
+  const SOUNDS = AMBIENCE_KINDS.map((id) => AMBIENCE[id]);
 
   let root = $state('…');
   let usageArt = $state(0);
@@ -168,7 +170,17 @@
           {/if}
         </div>
         <p class="muted small">Pick a track and it starts playing right away. Tracks are made on your computer, so they never repeat exactly.</p>
-        <Toggle label="Gentle ambience" description="A soft, airy background hush." checked={$settings.ambienceOn} onchange={(v) => updateSettings({ ambienceOn: v })} />
+        <Toggle label="Background sounds" description="Rain, waves, a breeze and more, softly behind everything. Made on your computer too." checked={$settings.ambienceOn} onchange={(v) => updateSettings({ ambienceOn: v })} />
+        <div class="tracks" role="radiogroup" aria-label="Background sound">
+          {#each SOUNDS as a}
+            {@const on = $settings.ambienceOn && $settings.ambienceKind === a.id}
+            <button class="track" class:on role="radio" aria-checked={on} onclick={() => { updateSettings({ ambienceKind: a.id, ambienceOn: true }); sfx.click(); }}>
+              <strong>{a.label}</strong>
+              <span>{a.blurb}</span>
+            </button>
+          {/each}
+        </div>
+        <p class="muted small">Pick a sound and it starts playing. The Ambience slider above sets how loud it is.</p>
       {:else if tab === 'accessibility'}
         <h2>Accessibility</h2>
         <Toggle label="Reduced motion" description="Removes drifting clouds, bubbles and most animation. Nothing decorative moves." checked={$settings.reducedMotion} onchange={(v) => updateSettings({ reducedMotion: v })} />

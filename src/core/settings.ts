@@ -1,3 +1,4 @@
+import { isAmbienceKind, type AmbienceKind } from './ambience';
 import { get, writable, type Readable } from 'svelte/store';
 import { getStorage } from './storage';
 import { clamp, debounce } from './util';
@@ -83,6 +84,8 @@ export interface Settings {
   /** true: a mood preset (Relaxed, Chill, ...) chooses the track; false: the track picked in Settings plays. */
   musicFollowsMood: boolean;
   ambienceOn: boolean;
+  /** Which background sound plays when ambienceOn is true (rain, waves, breeze and so on). */
+  ambienceKind: AmbienceKind;
   // Updates
   checkUpdatesOnStartup: boolean;
   lastUpdateCheck: number; // epoch ms, 0 = never
@@ -135,6 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
   musicMood: 'morning',
   musicFollowsMood: true,
   ambienceOn: false,
+  ambienceKind: 'hush',
   checkUpdatesOnStartup: true,
   lastUpdateCheck: 0,
   dismissedUpdates: [],
@@ -212,6 +216,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     musicMood: (MUSIC_MOODS as readonly string[]).includes(r.musicMood as string) ? (r.musicMood as MusicMood) : d.musicMood,
     musicFollowsMood: bool(r.musicFollowsMood, d.musicFollowsMood),
     ambienceOn: bool(r.ambienceOn, d.ambienceOn),
+    ambienceKind: isAmbienceKind(r.ambienceKind) ? r.ambienceKind : d.ambienceKind,
     checkUpdatesOnStartup: bool(r.checkUpdatesOnStartup, d.checkUpdatesOnStartup),
     lastUpdateCheck: num(r.lastUpdateCheck, 0, 0, Number.MAX_SAFE_INTEGER),
     dismissedUpdates: Array.isArray(r.dismissedUpdates)

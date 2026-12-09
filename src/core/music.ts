@@ -1,36 +1,42 @@
-// Background music is composed from data: each track is a gentle chord progression, a soft pad
-// that glides between the chords, a few bell notes and little "bloops" (soft bubbles that
-// rise a touch in pitch) picked from a pentatonic scale.
+// Background music is composed from data: each track is a gentle chord progression under a soft pad that glides
+// between the chords, and one instrument of its own that plays over it, chosen to sound like the track's name:
+//   Soft Morning  - harp ripples rising like first light
+//   Quiet Garden  - a wooden kalimba playing slow little tunes
+//   Rain Pause    - soft piano notes, with rain falling outside
+//   Starry Night  - stars glowing and twinkling high above a deep, slow sky
+// Every note starts gently and rings for seconds: nothing in the music is short, like a beep or a chirp.
 // It never repeats exactly, uses no audio files (zero download size), and is deliberately quiet.
 import type { MusicMood } from './settings';
+
+/** The instrument that gives a track its own character. */
+export type MusicVoice = 'harp' | 'kalimba' | 'piano' | 'stars';
 
 export interface MusicDef {
   id: MusicMood;
   label: string;
   blurb: string;
+  voice: MusicVoice;
   /** Root note of the key, in Hz. */
   root: number;
   /** Chords as semitone offsets from the root; the pad plays them one octave up. */
   chords: number[][];
   /** Seconds each chord lasts. */
   chordSeconds: number;
-  /** Notes (semitones from root) the bells may play. */
+  /** Notes (semitones from root) the instrument may play. */
   scale: number[];
-  /** Average bell notes per chord. */
-  bells: number;
+  /** Average instrument notes per chord. */
+  notes: number;
+  /** Instrument level (0..1, before the music volume). */
+  note: number;
   /** Pad low-pass cut-off in Hz: lower is softer. */
   padCutoff: number;
-  /** Pad level (0..1, before the music volume). */
+  /** How much the pad slowly brightens and settles over each chord (0 = not at all). */
+  padSwell: number;
+  /** Pad level. */
   pad: number;
-  /** Bell level. */
-  bell: number;
-  /** 0..1: how much room echo the bells get. */
+  /** 0..1: how much room echo the instrument gets. */
   wet: number;
-  /** Average soft bubble notes per chord (they come in little runs of two to four). */
-  bubbles: number;
-  /** Bubble level. */
-  bubble: number;
-  /** Gentle rain layer under the music. */
+  /** Rain falls under the music. */
   rain?: boolean;
 }
 
@@ -38,82 +44,92 @@ export const MUSIC: Record<MusicMood, MusicDef> = {
   morning: {
     id: 'morning',
     label: 'Soft Morning',
-    blurb: 'Soft, bright and bubbly.',
+    blurb: 'Bright harp ripples, like the first light through a window.',
+    voice: 'harp',
     root: 130.81, // C3
     chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [5, 9, 12, 16], [7, 11, 14, 16]],
     chordSeconds: 10,
-    scale: [12, 14, 16, 19, 21, 24, 26],
-    bells: 2.4,
-    padCutoff: 900,
-    pad: 0.05,
-    bell: 0.05,
-    wet: 0.55,
-    bubbles: 9,
-    bubble: 0.042
+    scale: [12, 14, 16, 19, 21, 24, 26, 28],
+    notes: 6,
+    note: 0.042,
+    padCutoff: 950,
+    padSwell: 0.25,
+    pad: 0.044,
+    wet: 0.45
   },
   garden: {
     id: 'garden',
     label: 'Quiet Garden',
-    blurb: 'Warm and rounded, with a few little bubbles.',
+    blurb: 'A warm wooden kalimba playing slow little tunes in the sun.',
+    voice: 'kalimba',
     root: 146.83, // D3
     chords: [[0, 4, 7, 11], [-5, -1, 2, 6], [-3, 0, 4, 7], [2, 5, 9, 12]],
     chordSeconds: 11,
     scale: [12, 14, 16, 19, 21, 24],
-    bells: 2.2,
-    padCutoff: 760,
-    pad: 0.052,
-    bell: 0.046,
-    wet: 0.5,
-    bubbles: 6,
-    bubble: 0.038
+    notes: 5,
+    note: 0.05,
+    padCutoff: 700,
+    padSwell: 0.1,
+    pad: 0.046,
+    wet: 0.3
   },
   rain: {
     id: 'rain',
     label: 'Rain Pause',
-    blurb: 'Slow chords under soft rain, with drip-like bubbles.',
+    blurb: 'Soft, slow piano notes while rain falls outside.',
+    voice: 'piano',
     root: 110, // A2
     chords: [[0, 3, 7, 10, 14], [-4, 0, 3, 7], [3, 7, 10, 14], [-5, -2, 2, 5]],
-    chordSeconds: 12,
-    scale: [12, 15, 17, 19, 22, 24],
-    bells: 1.6,
-    padCutoff: 640,
-    pad: 0.048,
-    bell: 0.04,
-    wet: 0.65,
-    bubbles: 4,
-    bubble: 0.034,
+    chordSeconds: 13,
+    scale: [12, 15, 17, 19, 22, 24, 27],
+    notes: 3,
+    note: 0.046,
+    padCutoff: 600,
+    padSwell: 0.15,
+    pad: 0.042,
+    wet: 0.6,
     rain: true
   },
   night: {
     id: 'night',
     label: 'Starry Night',
-    blurb: 'Spacious and low, with distant bells and a few quiet bubbles.',
+    blurb: 'A deep, slow sky with stars twinkling high above.',
+    voice: 'stars',
     root: 146.83, // D3
     chords: [[0, 3, 7, 10, 14], [-4, 0, 3, 7], [-7, -4, 0, 3, 7], [-5, -2, 2, 5]],
-    chordSeconds: 14,
-    scale: [12, 15, 19, 22, 24],
-    bells: 1.2,
-    padCutoff: 560,
+    chordSeconds: 16,
+    scale: [27, 29, 31, 34, 36, 38],
+    notes: 5,
+    note: 0.03,
+    padCutoff: 520,
+    padSwell: 0.35,
     pad: 0.05,
-    bell: 0.036,
-    wet: 0.75,
-    bubbles: 3,
-    bubble: 0.03
+    wet: 0.85
   }
 };
 
 export const musicDef = (m: MusicMood): MusicDef => MUSIC[m] ?? MUSIC.morning;
 
 /** Frequency of a note `semis` semitones above `root`. */
-/** A bubble note starts at its pitch and rises by this factor in a split second. */
-export const BUBBLE_RISE = 1.16;
-
 export const noteHz = (root: number, semis: number) => root * Math.pow(2, semis / 12);
+
+/** A star is two nearly equal tones; their slow beating is the twinkle. */
+export const TWINKLE_SPREAD = 1.004;
+
+/** The harp ripple: the chord's notes, one and two octaves above the pad, lowest first. */
+export function harpRipple(chord: number[], count: number): number[] {
+  const up = [...chord.map((s) => s + 12), ...chord.map((s) => s + 24)].sort((a, b) => a - b);
+  return up.slice(0, Math.max(1, Math.min(up.length, count)));
+}
 
 /** Every pitch a track can ever play, for tests and safety checks. */
 export function allPitches(def: MusicDef): number[] {
   const out: number[] = [];
-  for (const chord of def.chords) for (const s of chord) out.push(noteHz(def.root, s + 12), noteHz(def.root, s));
-  for (const s of def.scale) out.push(noteHz(def.root, s), noteHz(def.root, s + 12) * BUBBLE_RISE);
+  for (const chord of def.chords) {
+    for (const s of chord) out.push(noteHz(def.root, s + 12), noteHz(def.root, s));
+    if (def.voice === 'harp') for (const s of harpRipple(chord, 99)) out.push(noteHz(def.root, s));
+    if (def.voice === 'piano') for (const s of chord) out.push(noteHz(def.root, s + 12));
+  }
+  for (const s of def.scale) out.push(noteHz(def.root, s) * (def.voice === 'stars' ? TWINKLE_SPREAD : 1));
   return out;
 }

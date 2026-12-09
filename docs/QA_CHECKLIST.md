@@ -38,6 +38,12 @@ Run through this on the **built** app (`npm run tauri build`, then the installed
 - [ ] Splash Wall: all 15 levels open; aim, click-throw, hold-to-charge throw; splat stays in the region; goals count correctly; color match hints; Wash and Save PNG.
 - [ ] Pause with P; minimize the window and confirm CPU drops to ~0.
 
+## 2.9.0 checks (music and background sounds)
+- [ ] Settings > Audio: play each music track for a minute. None has quick rising "boop" notes, beeps or quick plinks: every note starts softly and rings on. Soft Morning has harp ripples, Quiet Garden a wooden kalimba, Rain Pause soft piano with rain, Starry Night high twinkles. Each sounds clearly different.
+- [ ] Turn on Background sounds and pick each one: Soft hush, Rain, Ocean waves, Breeze, Fireplace, Forest stream, Waterfall. None has chirps, ticks or crackles. Each starts within a second, fades over from the last one, loops with no click, and the Ambience slider changes how loud it is.
+- [ ] Minimize the window: music and background sound stop; bring it back: both return. Mute silences both.
+- [ ] A meditation with rain plays rain even with Background sounds off, and hands back afterwards.
+
 ## 2.8.0 checks (darker themes, theme follows the wallpaper)
 - [ ] Settings > Display: Midnight, Forest Night, Ember Hearth and Deep Sea show after Moonlight; each one changes the whole app and the text stays easy to read, also with Higher Contrast on.
 - [ ] Pick a light theme (Peach Sunset), then a dark one (Forest Night), then Peach Sunset again. Choose a wallpaper with a night look: the app switches to Forest Night and says so. Choose a day look: back to Peach Sunset. Undo in the message puts the theme back.

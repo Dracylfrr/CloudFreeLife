@@ -1,4 +1,4 @@
-# Themes, moods and music
+# Themes, moods, music and background sounds
 
 Everything here lives in three small data files, so adding to it never means touching a screen.
 
@@ -69,24 +69,37 @@ cozy: { id: 'cozy', label: 'Cozy', hint: 'Warm, rounded sounds and a quiet garde
 
 ## Music
 
-Music is composed on the computer from data, so it needs no audio files and adds nothing to the download. A track is a gentle chord progression, a soft pad that glides between the chords, a few bell notes and little runs of soft "bloop" bubbles that rise a touch in pitch. In `src/core/music.ts`:
+Music is composed on the computer from data, so it needs no audio files and adds nothing to the download. A track is a gentle chord progression, a soft pad that slowly brightens and settles over each chord, and one instrument of its own chosen to sound like the track's name (since 2.9 there are no more bubble notes):
+
+| Track | Instrument | How it moves |
+|---|---|---|
+| Soft Morning | harp | a ripple up through each new chord, sometimes a softer one drifting back down |
+| Quiet Garden | kalimba | one or two slow little tunes walking up and down the scale |
+| Rain Pause | soft piano | a few single notes far apart, with rain falling underneath |
+| Starry Night | stars | high stars that glow in slowly and shimmer (two tones a hair apart), one at a time, with the slowest chords and the largest room |
+
+In `src/core/music.ts`:
 
 ```ts
 garden: {
-  id: 'garden', label: 'Quiet Garden', blurb: 'Warm and rounded, with a few little bubbles.',
+  id: 'garden', label: 'Quiet Garden', blurb: 'A warm wooden kalimba playing slow little tunes in the sun.',
+  voice: 'kalimba',                   // harp, kalimba, piano or stars
   root: 146.83,                       // key (Hz): D3
   chords: [[0, 4, 7, 11], [-5, -1, 2, 6], [-3, 0, 4, 7], [2, 5, 9, 12]], // semitones from the root
   chordSeconds: 11,                   // how long each chord lasts (at least 10)
-  scale: [12, 14, 16, 19, 21, 24],    // notes the bells may play
-  bells: 2.2,                         // bells per chord, on average
-  bubbles: 6, bubble: 0.038,          // soft bubble notes per chord, and their level (keep at or below 0.045)
-  padCutoff: 760,                     // softness of the pad (Hz): keep it at or below 1000
-  pad: 0.052, bell: 0.046, wet: 0.5,   // levels (keep pad and bell at or below 0.06)
-  // rain: true                       // adds a soft rain layer
+  scale: [12, 14, 16, 19, 21, 24],    // notes the instrument may play
+  notes: 7, note: 0.05,               // instrument notes per chord on average, and their level (at or below 0.06)
+  padCutoff: 700, padSwell: 0.1,      // softness of the pad (at or below 1000 Hz) and how much it breathes (at or below 0.5)
+  pad: 0.046, wet: 0.3,               // pad level (at or below 0.06) and how much room echo the instrument gets
+  // rain: true                       // rain falls under the music
 }
 ```
 
-Add the track id to `MUSIC_MOODS` in `src/core/settings.ts`. The tests check that every track stays gentle: unhurried chords, no pitch above about 1.7 kHz (bubbles included), and low levels.
+Add the track id to `MUSIC_MOODS` in `src/core/settings.ts`. The tests check that every track stays gentle (unhurried chords, no pitch above about 1.7 kHz, low levels), that no note slides up in pitch, that every note starts gently and rings for at least two seconds (nothing beeps), and that each track has its own instrument, pace and description.
+
+## Background sounds
+
+Settings > Audio > Background sounds offers Soft hush, Rain, Ocean waves, Breeze, Fireplace, Forest stream and Waterfall. They are smooth on purpose: nothing short like chirps, ticks, beeps, drops or crackles, only sound that rises and falls slowly. They are in `src/core/ambience.ts`, also made on the computer: each one is rendered once (the first time it is chosen, in well under a second) into 8 to 18 seconds of sound that loops without a seam, and is then simply played, so it costs almost nothing while it runs. Every sound is brought to the same quiet loudness, so switching never jumps, and the Ambience slider sets how loud it is. A meditation with rain plays the same rain, and the Rain Pause track uses it too, more quietly. The tests render every sound and check its loudness, that the loop has no click, and that no short sound stands out (they look at how fast the sound changes in each hundredth of a second, and prove the check catches a planted tick and a cricket chirp).
 
 ## Sound effects
 

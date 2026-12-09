@@ -2,24 +2,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetSettingsForTests, sanitizeSettings, updateSettings, DEFAULT_SETTINGS } from '../src/core/settings';
 import { MOOD_PROFILES, effectiveMusic, moodProfile } from '../src/core/moods';
-import { MUSIC, allPitches } from '../src/core/music';
+import { MUSIC, TWINKLE_SPREAD, allPitches, harpRipple } from '../src/core/music';
 import { __setMinimizedForTests } from '../src/core/visibility';
-import { __resetAudioForTests, initAudio, preview, sfx, wantedMusic } from '../src/core/audio';
+import { MUSIC_ATTACK, __resetAudioForTests, initAudio, playingAmbience, preview, setSessionSound, sfx, wantedAmbience, wantedMusic } from '../src/core/audio';
 
 // ---- a tiny fake Web Audio engine that records what would be played ----
 class Param {
   value = 0;
   peaks: number[] = [];
   targets: number[] = [];
-  setValueAtTime(v: number) {
+  /** When each change happens: what kind, to what value, at what time. */
+  events: { kind: 'set' | 'linear' | 'exp'; v: number; t: number }[] = [];
+  setValueAtTime(v: number, t = 0) {
     this.value = v;
     this.peaks.push(v);
+    this.events.push({ kind: 'set', v, t });
   }
-  linearRampToValueAtTime(v: number) {
+  linearRampToValueAtTime(v: number, t = 0) {
     this.peaks.push(v);
+    this.events.push({ kind: 'linear', v, t });
   }
-  exponentialRampToValueAtTime(v: number) {
+  exponentialRampToValueAtTime(v: number, t = 0) {
     this.targets.push(v);
+    this.events.push({ kind: 'exp', v, t });
   }
   setTargetAtTime(v: number) {
     this.value = v;
@@ -208,8 +213,9 @@ describe('sound effects stay soft', () => {
     log.sources = 0;
     preview.ambience();
     expect(log.sources).toBeGreaterThan(0);
-    vi.advanceTimersByTime(3000);
-    expect(log.stopped).toBeGreaterThan(0); // the preview hush stops by itself
+    vi.advanceTimersByTime(4500);
+    expect(log.stopped).toBeGreaterThan(0); // the preview stops by itself
+    expect(playingAmbience()).toBeNull();
   });
 });
 
@@ -282,34 +288,123 @@ describe('background music', () => {
       expect(Math.min(...hz), def.id).toBeGreaterThan(70);
       expect(Math.max(...hz), def.id).toBeLessThan(1700);
       expect(def.pad, def.id).toBeLessThanOrEqual(0.06);
-      expect(def.bell, def.id).toBeLessThanOrEqual(0.06);
+      expect(def.note, def.id).toBeLessThanOrEqual(0.06);
       expect(def.padCutoff, def.id).toBeLessThanOrEqual(1000);
+      expect(def.padSwell, def.id).toBeLessThanOrEqual(0.5);
       expect(def.chords.length, def.id).toBeGreaterThanOrEqual(4);
       expect(def.chordSeconds, def.id).toBeGreaterThanOrEqual(10); // unhurried
-      expect(def.bubble, def.id).toBeLessThanOrEqual(0.045); // bubbles stay soft
-      expect(def.bubbles, def.id).toBeGreaterThan(0);
+      expect(def.notes, def.id).toBeGreaterThan(0);
     }
   });
 
-  it('the music is bubbly but stays soft: Soft Morning has the most bubbles, Starry Night the fewest', () => {
-    const counts = Object.values(MUSIC).map((d) => d.bubbles);
-    expect(MUSIC.morning.bubbles).toBe(Math.max(...counts));
-    expect(MUSIC.night.bubbles).toBe(Math.min(...counts));
-    expect(MUSIC.morning.bubble).toBeLessThan(MUSIC.morning.bell);
-    for (const d of Object.values(MUSIC)) expect(d.blurb.length).toBeGreaterThan(10);
-  });
-
-  it('a chord brings soft rising bubbles, never rising more than a gentle step', () => {
-    updateSettings({ musicOn: true, musicMood: 'morning' });
-    const bubbles = log.oscillators.filter((o) => o.frequency.targets.length > 0 && o.frequency.peaks.length > 0);
-    expect(bubbles.length).toBeGreaterThan(2);
-    for (const o of bubbles) {
-      const ratio = o.frequency.targets[0] / o.frequency.peaks[0];
-      expect(ratio).toBeGreaterThan(1);
-      expect(ratio).toBeLessThanOrEqual(1.2);
+  it('no more bubbles: no note in any track slides up in pitch', () => {
+    for (const id of Object.keys(MUSIC) as (keyof typeof MUSIC)[]) {
+      updateSettings({ musicOn: false });
+      vi.advanceTimersByTime(5000);
+      log.oscillators.length = 0;
+      updateSettings({ musicOn: true, musicMood: id });
+      vi.advanceTimersByTime(MUSIC[id].chordSeconds * 2000);
+      expect(log.oscillators.length, id).toBeGreaterThan(4);
+      for (const o of log.oscillators) expect(o.frequency.targets, id).toHaveLength(0);
     }
   });
 
+  it('each track has its own instrument, pace and words that match its name', () => {
+    const defs = Object.values(MUSIC);
+    expect(new Set(defs.map((d) => d.voice)).size).toBe(defs.length);
+    expect(new Set(defs.map((d) => d.chordSeconds)).size).toBe(defs.length);
+    expect(new Set(defs.map((d) => d.blurb)).size).toBe(defs.length);
+    expect(MUSIC.night.voice).toBe('stars');
+    expect(MUSIC.night.blurb).toMatch(/twinkl/i);
+    expect(MUSIC.rain.voice).toBe('piano');
+    expect(MUSIC.rain.rain).toBe(true);
+    expect(MUSIC.garden.voice).toBe('kalimba');
+    expect(MUSIC.morning.voice).toBe('harp');
+    // Starry Night is the slowest and roomiest, and its stars are the highest notes
+    expect(MUSIC.night.chordSeconds).toBe(Math.max(...defs.map((d) => d.chordSeconds)));
+    expect(MUSIC.night.wet).toBe(Math.max(...defs.map((d) => d.wet)));
+    expect(Math.min(...MUSIC.night.scale)).toBeGreaterThan(Math.max(...MUSIC.garden.scale));
+  });
+
+  it('nothing in the music is short: every note starts gently and rings for at least two seconds', () => {
+    for (const id of Object.keys(MUSIC) as (keyof typeof MUSIC)[]) {
+      updateSettings({ musicOn: false });
+      vi.advanceTimersByTime(5000);
+      log.gains.length = 0;
+      updateSettings({ musicOn: true, musicMood: id });
+      vi.advanceTimersByTime(MUSIC[id].chordSeconds * 2000);
+      let notes = 0;
+      for (const g of log.gains) {
+        const ev = g.gain.events;
+        const start = ev[0];
+        const rise = ev.find((e) => e.kind === 'linear');
+        if (!start || start.kind !== 'set' || start.v > 0.001 || !rise) continue;
+        notes++;
+        expect(rise.t - start.t, `${id} attack`).toBeGreaterThanOrEqual(MUSIC_ATTACK - 1e-9);
+        const fall = ev.find((e) => e.kind === 'exp' && e.v <= 0.001);
+        if (fall) expect(fall.t - start.t, `${id} length`).toBeGreaterThanOrEqual(2);
+      }
+      expect(notes, id).toBeGreaterThan(4);
+    }
+  });
+
+  it('Starry Night twinkles: each star is two high tones a hair apart', () => {
+    updateSettings({ musicOn: true, musicMood: 'night' });
+    vi.advanceTimersByTime(MUSIC.night.chordSeconds * 3000);
+    const high = log.oscillators.map((o) => o.frequency.peaks[0]).filter((f) => f > 500);
+    expect(high.length).toBeGreaterThan(4);
+    const pairs = high.filter((f) => high.some((g) => Math.abs(g / f - TWINKLE_SPREAD) < 1e-6));
+    expect(pairs.length).toBeGreaterThan(1);
+  });
+
+  it('Soft Morning opens each chord with a harp ripple going up', () => {
+    const ripple = harpRipple(MUSIC.morning.chords[0], 6);
+    expect(ripple).toHaveLength(6);
+    for (let i = 1; i < ripple.length; i++) expect(ripple[i]).toBeGreaterThan(ripple[i - 1]);
+  });
+});
+
+describe('background sounds', () => {
+  it('picking one plays it, picking another swaps it, and switching off stops it', () => {
+    updateSettings({ ambienceOn: true, ambienceKind: 'rain' });
+    expect(playingAmbience()).toBe('rain');
+    log.stopped = 0;
+    updateSettings({ ambienceKind: 'waves' });
+    expect(playingAmbience()).toBe('waves');
+    vi.advanceTimersByTime(2000);
+    expect(log.stopped).toBeGreaterThan(0); // the rain faded out and let go
+    updateSettings({ ambienceOn: false });
+    expect(playingAmbience()).toBeNull();
+  });
+  it('every sound can be played', () => {
+    for (const k of ['hush', 'rain', 'waves', 'breeze', 'fire', 'stream', 'waterfall'] as const) {
+      updateSettings({ ambienceOn: true, ambienceKind: k });
+      expect(playingAmbience(), k).toBe(k);
+    }
+  });
+  it('a meditation with rain plays rain even when background sounds are off, then hands back', () => {
+    updateSettings({ ambienceOn: false });
+    setSessionSound('rain');
+    expect(wantedAmbience()).toBe('rain');
+    expect(playingAmbience()).toBe('rain');
+    setSessionSound(null);
+    expect(playingAmbience()).toBeNull();
+  });
+  it('is silent when muted or minimized', () => {
+    updateSettings({ ambienceOn: true, ambienceKind: 'fire', muted: true });
+    expect(playingAmbience()).toBeNull();
+    updateSettings({ muted: false });
+    expect(playingAmbience()).toBe('fire');
+    __setMinimizedForTests(true);
+    expect(playingAmbience()).toBeNull();
+    __setMinimizedForTests(false);
+    expect(playingAmbience()).toBe('fire');
+  });
+  it('is saved in settings and rejects unknown sounds', () => {
+    expect(DEFAULT_SETTINGS.ambienceKind).toBe('hush');
+    expect(sanitizeSettings({ ambienceKind: 'stream' }).ambienceKind).toBe('stream');
+    expect(sanitizeSettings({ ambienceKind: 'thunderstorm' }).ambienceKind).toBe('hush');
+  });
 });
 
 describe('choosing a music track', () => {
